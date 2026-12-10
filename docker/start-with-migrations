@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -eu
+
+driver=$1
+upstream=$2
+shift 2
+case "$driver:${1:-}" in
+    postgres:postgres|postgres:-*|clickhouse:|clickhouse:--*) ;;
+    *) exec "$upstream" "$@" ;;
+esac
+ready=/tmp/warehouse-migrations-ready
+rm -f "$ready"
+
+(
+    export GOOSE_DRIVER="$driver"
+    case "$driver" in
+        postgres)
+            port=5432
+            export PGPASSWORD="$POSTGRES_PASSWORD"
+            export GOOSE_DBSTRING="host=127.0.0.1 user=$POSTGRES_USER dbname=$POSTGRES_DB sslmode=disable"
+            ;;
+        clickhouse)
+            port=9000
+            # Encode the password as URL userinfo, including spaces, @, / and %.
+            password=$(printf '%s' "$CLICKHOUSE_PASSWORD" | od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g')
+            export GOOSE_DBSTRING="clickhouse://$CLICKHOUSE_USER:$password@127.0.0.1:9000/$CLICKHOUSE_DB"
+            ;;
+    esac
+
+    # Both images briefly start a private server during initialization.
+    # The service address accepts TCP connections only after that step.
+    host=$(hostname)
+    until (: > "/dev/tcp/$host/$port") 2>/dev/null; do
+        sleep 1
+    done
+    goose -dir /migrations up
+    touch "$ready"
+) &
+
+exec "$upstream" "$@"
