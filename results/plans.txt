@@ -1,0 +1,120 @@
+Партия b69ffd92-e8bd-4e4f-b966-6598b2120853 (126, 126] [2026-12-12T19:52:43.015915+00:00, 2026-12-12 19:55:05.526439+00:00)
+
+modified_at — EXPLAIN (ANALYZE, BUFFERS)
+Gather Merge  (cost=16228.71..18065.17 rows=15740 width=8) (actual time=44.878..46.960 rows=0 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=7447 read=2221
+  ->  Sort  (cost=15228.68..15248.36 rows=7870 width=8) (actual time=43.595..43.596 rows=0 loops=3)
+        Sort Key: l.line_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=7447 read=2221
+        Worker 0:  Sort Method: quicksort  Memory: 25kB
+        Worker 1:  Sort Method: quicksort  Memory: 25kB
+        ->  Parallel Hash Join  (cost=5201.35..14719.41 rows=7870 width=8) (actual time=43.570..43.572 rows=0 loops=3)
+              Hash Cond: (l.document_id = d.document_id)
+              Join Filter: ((GREATEST(l.change_id, d.change_id) <= '126'::smallint) AND (GREATEST(l.modified_at, d.modified_at) >= '2026-12-12 19:52:43.015915+00'::timestamp with time zone) AND (GREATEST(l.modified_at, d.modified_at) < '2026-12-12 19:55:05.526439+00'::timestamp with time zone))
+              Rows Removed by Join Filter: 170000
+              Buffers: shared hit=7371 read=2221
+              ->  Parallel Seq Scan on stock_line l  (cost=0.00..8960.25 rows=212500 width=32) (actual time=0.014..8.552 rows=170000 loops=3)
+                    Filter: (line_id > '0'::smallint)
+                    Buffers: shared hit=4083 read=2221
+              ->  Parallel Hash  (cost=4082.82..4082.82 rows=89482 width=24) (actual time=13.933..13.934 rows=71586 loops=3)
+                    Buckets: 262144  Batches: 1  Memory Usage: 13888kB
+                    Buffers: shared hit=3188
+                    ->  Parallel Seq Scan on stock_document d  (cost=0.00..4082.82 rows=89482 width=24) (actual time=0.005..5.183 rows=71586 loops=3)
+                          Buffers: shared hit=3188
+Planning:
+  Buffers: shared hit=186
+Planning Time: 0.230 ms
+Execution Time: 46.976 ms
+
+change_id — EXPLAIN (ANALYZE, BUFFERS)
+Unique  (cost=28.96..28.98 rows=4 width=8) (actual time=0.016..0.016 rows=0 loops=1)
+  Buffers: shared hit=9
+  ->  Sort  (cost=28.96..28.97 rows=4 width=8) (actual time=0.016..0.016 rows=0 loops=1)
+        Sort Key: l.line_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=9
+        ->  Append  (cost=0.42..28.92 rows=4 width=8) (actual time=0.011..0.011 rows=0 loops=1)
+              Buffers: shared hit=9
+              ->  Index Only Scan using stock_line_change_id_line_id_idx on stock_line l  (cost=0.42..8.44 rows=1 width=8) (actual time=0.008..0.008 rows=0 loops=1)
+                    Index Cond: ((change_id > '126'::smallint) AND (change_id <= '126'::smallint) AND (line_id > '0'::smallint))
+                    Heap Fetches: 0
+                    Buffers: shared hit=6
+              ->  Nested Loop  (cost=0.84..20.45 rows=3 width=8) (actual time=0.002..0.003 rows=0 loops=1)
+                    Buffers: shared hit=3
+                    ->  Index Only Scan using stock_document_change_id_document_id_idx on stock_document d  (cost=0.42..8.44 rows=1 width=8) (actual time=0.002..0.002 rows=0 loops=1)
+                          Index Cond: ((change_id > '126'::smallint) AND (change_id <= '126'::smallint))
+                          Heap Fetches: 0
+                          Buffers: shared hit=3
+                    ->  Index Scan using stock_line_document_id_line_no_key on stock_line  (cost=0.42..11.98 rows=3 width=8) (never executed)
+                          Index Cond: (document_id = d.document_id)
+                          Filter: (line_id > '0'::smallint)
+Planning:
+  Buffers: shared hit=31
+Planning Time: 0.143 ms
+Execution Time: 0.027 ms
+
+Наборы ключей совпали, движений 0.
+
+Партия 9ed3f9e3-ecb8-44ec-a481-e7778768d548 (126, 130] [2026-12-12T19:55:05.526439+00:00, 2026-12-12 19:58:50.500947+00:00)
+
+modified_at — EXPLAIN (ANALYZE, BUFFERS)
+Gather Merge  (cost=16228.71..18065.17 rows=15740 width=8) (actual time=43.509..45.974 rows=10000 loops=1)
+  Workers Planned: 2
+  Workers Launched: 2
+  Buffers: shared hit=7639 read=2029
+  ->  Sort  (cost=15228.68..15248.36 rows=7870 width=8) (actual time=42.395..42.486 rows=3333 loops=3)
+        Sort Key: l.line_id
+        Sort Method: quicksort  Memory: 97kB
+        Buffers: shared hit=7639 read=2029
+        Worker 0:  Sort Method: quicksort  Memory: 97kB
+        Worker 1:  Sort Method: quicksort  Memory: 97kB
+        ->  Parallel Hash Join  (cost=5201.35..14719.41 rows=7870 width=8) (actual time=41.647..42.269 rows=3333 loops=3)
+              Hash Cond: (l.document_id = d.document_id)
+              Join Filter: ((GREATEST(l.change_id, d.change_id) <= '130'::smallint) AND (GREATEST(l.modified_at, d.modified_at) >= '2026-12-12 19:55:05.526439+00'::timestamp with time zone) AND (GREATEST(l.modified_at, d.modified_at) < '2026-12-12 19:58:50.500947+00'::timestamp with time zone))
+              Rows Removed by Join Filter: 166667
+              Buffers: shared hit=7563 read=2029
+              ->  Parallel Seq Scan on stock_line l  (cost=0.00..8960.25 rows=212500 width=32) (actual time=0.014..8.636 rows=170000 loops=3)
+                    Filter: (line_id > '0'::smallint)
+                    Buffers: shared hit=4275 read=2029
+              ->  Parallel Hash  (cost=4082.82..4082.82 rows=89482 width=24) (actual time=11.907..11.907 rows=71586 loops=3)
+                    Buckets: 262144  Batches: 1  Memory Usage: 13856kB
+                    Buffers: shared hit=3188
+                    ->  Parallel Seq Scan on stock_document d  (cost=0.00..4082.82 rows=89482 width=24) (actual time=0.003..5.045 rows=71586 loops=3)
+                          Buffers: shared hit=3188
+Planning:
+  Buffers: shared hit=22
+Planning Time: 0.074 ms
+Execution Time: 46.180 ms
+
+change_id — EXPLAIN (ANALYZE, BUFFERS)
+Unique  (cost=53207.68..53320.97 rows=22658 width=8) (actual time=6.094..7.437 rows=10000 loops=1)
+  Buffers: shared hit=17225
+  ->  Sort  (cost=53207.68..53264.33 rows=22658 width=8) (actual time=6.093..6.532 rows=20000 loops=1)
+        Sort Key: l.line_id
+        Sort Method: quicksort  Memory: 769kB
+        Buffers: shared hit=17225
+        ->  Append  (cost=0.42..51568.64 rows=22658 width=8) (actual time=0.005..5.129 rows=20000 loops=1)
+              Buffers: shared hit=17225
+              ->  Index Only Scan using stock_line_change_id_line_id_idx on stock_line l  (cost=0.42..589.91 rows=10016 width=8) (actual time=0.005..0.800 rows=10000 loops=1)
+                    Index Cond: ((change_id > '126'::smallint) AND (change_id <= '130'::smallint) AND (line_id > '0'::smallint))
+                    Heap Fetches: 10000
+                    Buffers: shared hit=167
+              ->  Nested Loop  (cost=0.84..50865.44 rows=12642 width=8) (actual time=0.012..3.594 rows=10000 loops=1)
+                    Buffers: shared hit=17058
+                    ->  Index Only Scan using stock_document_change_id_document_id_idx on stock_document d  (cost=0.42..244.76 rows=4214 width=8) (actual time=0.005..0.334 rows=4225 loops=1)
+                          Index Cond: ((change_id > '126'::smallint) AND (change_id <= '130'::smallint))
+                          Heap Fetches: 4225
+                          Buffers: shared hit=83
+                    ->  Index Scan using stock_line_document_id_line_no_key on stock_line  (cost=0.42..11.98 rows=3 width=8) (actual time=0.000..0.001 rows=2 loops=4225)
+                          Index Cond: (document_id = d.document_id)
+                          Filter: (line_id > '0'::smallint)
+                          Buffers: shared hit=16975
+Planning:
+  Buffers: shared hit=28
+Planning Time: 0.120 ms
+Execution Time: 7.621 ms
+
+Наборы ключей совпали, движений 10000.

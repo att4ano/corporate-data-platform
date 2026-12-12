@@ -62,7 +62,7 @@ status: ## Показать последние 10 партий ETL
 	$(PSQL) -c 'SELECT batch_id, status, rows_read, rows_rejected, rows_published, rows_loaded, failed_stage, error_message FROM etl.batch_log ORDER BY started_at DESC LIMIT 10'
 
 cleanup: ## Удалить из staging завершённые партии старше 30 дней
-	$(PSQL) < etl/cleanup.sql
+	$(PSQL) < etl/maintenance/cleanup.sql
 
 verify: ## Проверить ETL на отдельном временном стенде
 	@set -eu; \
@@ -71,3 +71,26 @@ verify: ## Проверить ETL на отдельном временном с�
 	export PGPORT=55438 CLICKHOUSE_PORT=58124 CLICKHOUSE_NATIVE_PORT=59001 KAFKA_PORT=59093; \
 	trap '$(COMPOSE) down -v' EXIT; \
 	$(UP) && uv run --project etl python etl/verify.py
+
+.PHONY: analytics benchmark audit plans trace attempts
+REPORT := uv run --project etl python etl/analytics.py
+PERIOD := $(if $(START),--start "$(START)") $(if $(END),--end "$(END)")
+
+analytics: ## Выполнить 10 запросов ClickHouse или один QUERY=1..10
+	@$(REPORT) analytics $(PERIOD) $(if $(QUERY),--query "$(QUERY)") $(if $(LIMIT),--limit "$(LIMIT)") \
+	    $(if $(AS_OF),--as-of "$(AS_OF)") $(if $(WAREHOUSE),--warehouse "$(WAREHOUSE)") $(if $(PRODUCT),--product "$(PRODUCT)")
+
+benchmark: ## Сверить и измерить запросы 1, 5 и 7 после ETL
+	@$(REPORT) benchmark $(PERIOD)
+
+plans: ## Сравнить планы отбора ключей двух последних типов инкремента
+	@$(REPORT) plans
+
+audit: ## Сверить источник, DWH, обороты и остатки
+	@$(REPORT) audit
+
+trace: ## Проследить движение MOVEMENT=1 от staging до витрины
+	@$(REPORT) trace $(if $(MOVEMENT),--movement "$(MOVEMENT)")
+
+attempts: ## Показать последние попытки, включая ошибки до восстановления
+	$(PSQL) -c 'SELECT * FROM etl.run_log ORDER BY run_id DESC LIMIT 15'

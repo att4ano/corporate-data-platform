@@ -3,7 +3,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 
-from common import MOSCOW
+from ..config import MOSCOW
 
 
 def positive(value):

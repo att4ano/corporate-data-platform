@@ -1,13 +1,10 @@
 """Append typed events, then rebuild consistent reporting tables for a closed batch."""
-import os
 from pathlib import Path
-from urllib.error import HTTPError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
 
 import orjson
 
-from common import fault
+from ..config import fault
+from .client import query
 
 
 TABLES = {
@@ -16,23 +13,6 @@ TABLES = {
     "warehouses": ("dim_warehouse", "warehouse_sk"),
     "movements": ("fact_movement", "movement_id"),
 }
-
-
-def query(sql, body=b""):
-    host = os.getenv("CLICKHOUSE_HOST", "127.0.0.1")
-    port = os.getenv("CLICKHOUSE_PORT", "8123")
-    params = urlencode({"query": sql, "date_time_input_format": "best_effort",
-                        "wait_end_of_query": "1", "input_format_skip_unknown_fields": "0"})
-    request = Request(f"http://{host}:{port}/?{params}", data=body, headers={
-        "X-ClickHouse-User": os.getenv("CLICKHOUSE_USER", "warehouse"),
-        "X-ClickHouse-Key": os.getenv("CLICKHOUSE_PASSWORD", "warehouse_local"),
-        "Content-Type": "application/octet-stream",
-    })
-    try:
-        with urlopen(request, timeout=300) as response:
-            return response.read().decode().strip()
-    except HTTPError as exc:
-        raise RuntimeError(exc.read().decode()[:2000]) from exc
 
 
 def append(source, events):

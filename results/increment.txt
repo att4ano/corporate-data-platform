@@ -1,0 +1,9 @@
+batch=9ed3f9e3-ecb8-44ec-a481-e7778768d548 revision=130 read=10013 loaded=10013 rejected=0
+movements +10000
+products +13
+oltp.v_stock_movement rows=510000
+dwh.fact_movement rows=510000 unique=510000
+mart.daily_turnover rows=342309 unique=342309
+mart.daily_stock rows=470939 unique=470939
+pairs=660 stock=1568554 receipt_rub=3038246486.32 shipment_rub=2880547564.55 turnover_rub=5918794050.87
+OK: matched daily rows=470939, all warehouse and product totals agree

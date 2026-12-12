@@ -61,14 +61,3 @@ def check_stock(db, batch_id):
             SELECT *, 'INSUFFICIENT_STOCK', 'Операция приводит к отрицательному остатку'
             FROM rejected ON CONFLICT DO NOTHING
         """, (batch_id, list(invalid)))
-
-
-def save_stock(db, batch_id):
-    db.execute("""
-        INSERT INTO etl.movement_state (movement_id, occurred_at, product_id, from_id, to_id, qty)
-        SELECT movement_id, occurred_at, product_id, from_id, to_id, qty
-        FROM etl.staged_movements WHERE batch_id=%s AND status='PUBLISHED'
-        ON CONFLICT (movement_id) DO UPDATE SET
-            occurred_at=excluded.occurred_at, product_id=excluded.product_id,
-            from_id=excluded.from_id, to_id=excluded.to_id, qty=excluded.qty
-    """, (batch_id,))

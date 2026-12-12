@@ -1,19 +1,12 @@
-"""Shared connection settings, durable batch state and fault injection."""
+"""PostgreSQL connection and shared batch state."""
 import json
 import os
 from decimal import Decimal
 from functools import partial
-from zoneinfo import ZoneInfo
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import set_json_loads
-
-
-SOURCES = ("products", "suppliers", "warehouses", "movements")
-TOPICS = {source: f"warehouse.{source}" for source in SOURCES}
-BROKERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "127.0.0.1:" + os.getenv("KAFKA_PORT", "9092"))
-MOSCOW = ZoneInfo("Europe/Moscow")
 
 
 def connect():
@@ -29,11 +22,6 @@ def connect():
 
 def active(db):
     return db.execute("SELECT * FROM etl.batch_log WHERE status <> 'COMPLETED'").fetchone()
-
-
-def fault(point):
-    if os.getenv("ETL_FAIL_AFTER") == point:
-        raise RuntimeError(f"ETL_FAIL_AFTER={point}")
 
 
 def advance(db, batch_id, current, target):

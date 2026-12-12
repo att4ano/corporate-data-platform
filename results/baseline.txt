@@ -1,0 +1,12 @@
+stg.movements PUBLISHED {"qty": 15, "line_id": 1, "line_no": 1, "document": {"kind": "RECEIPT", "change_id": 2, "created_at": "2023-12-31T21:01:45.455634+00:00", "document_id": 1, "document_no": "WH-000000-000000000001", "modified_at": "2026-12-12T19:52:35.514313+00:00", "occurred_at": "2023-12-31T21:01:45.455634+00:00", "supplier_id": 7, "to_warehouse_id": 1, "from_warehouse_id": null}, "change_id": 2, "created_at": "2023-12-31T21:01:45.455634+00:00", "product_id": 160, "unit_price": 241.02, "document_id": 1, "modified_at": "2026-12-12T19:52:35.527877+00:00"}
+etl.delivery_receipts d35fb2a7-815a-4976-ada9-d15920858410 movements:1:2 2026-12-12 19:53:31.965449+00:00
+dwh.fact_movement → mart.daily_turnover → mart.daily_stock
+event_id	kind	qty	f.day	f.product_id	warehouse	receipt_qty	t.shipment_qty	transfer_in_qty	transfer_out_qty	opening_qty	closing_qty
+movements:1:2	RECEIPT	15	2024-01-01	160	1	15	0	0	13	0	2
+batch=b69ffd92-e8bd-4e4f-b966-6598b2120853 revision=126 read=0 loaded=0 rejected=0
+oltp.v_stock_movement rows=500000
+dwh.fact_movement rows=500000 unique=500000
+mart.daily_turnover rows=338024 unique=338024
+mart.daily_stock rows=466332 unique=466332
+pairs=640 stock=1534915 receipt_rub=2978632715.26 shipment_rub=2824246043.92 turnover_rub=5802878759.18
+OK: matched daily rows=466332, all warehouse and product totals agree

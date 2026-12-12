@@ -1,40 +1,12 @@
 """Publish only validated records. A broker acknowledgement belongs to one stg_id."""
 import time
-from datetime import datetime, timezone
 
 import orjson
 from confluent_kafka import Producer
 
-from common import BROKERS, MOSCOW, TOPICS, active, advance, fault
-
-
-def utc(value):
-    return datetime.fromisoformat(value).astimezone(timezone.utc).isoformat(timespec="microseconds")
-
-
-def transform(row):
-    source, key, p = row["source_table"], row["source_id"], row["payload"]
-    if source == "products":
-        return dict(product_sk=key, product_id=p["product_id"], sku=p["product"]["sku"].strip(),
-                    product_name=p["name"].strip(), category_code=p["category"]["category_code"].strip(),
-                    category_name=p["category"]["name"].strip(), valid_from=utc(p["valid_from"]),
-                    valid_to=utc(p["valid_to"]) if p.get("valid_to") else None)
-    if source != "movements":
-        entity = source.removesuffix("s")
-        code = entity + "_code"
-        return {entity + "_sk": key, code: p[code].strip(), "name": p["name"].strip()}
-
-    doc = p["document"]
-    price, qty = p.get("unit_price"), p["qty"]
-    occurred = datetime.fromisoformat(doc["occurred_at"])
-    return dict(movement_id=key, document_id=doc["document_id"], document_no=doc["document_no"].strip(),
-                line_no=p["line_no"], occurred_at=utc(doc["occurred_at"]),
-                day=occurred.astimezone(MOSCOW).date(), kind=doc["kind"],
-                product_sk=row["product_sk"], product_id=p["product_id"],
-                from_warehouse_sk=doc.get("from_warehouse_id") or 0, to_warehouse_sk=doc.get("to_warehouse_id") or 0,
-                supplier_sk=doc.get("supplier_id") or 0, qty=qty,
-                unit_price=None if price is None else format(price, ".2f"),
-                amount=None if price is None else format(price * qty, ".2f"))
+from ..config import BROKERS, TOPICS, fault
+from ..postgres import active, advance
+from .events import make_event
 
 
 def publish(db, producer, batch, size):
@@ -62,10 +34,7 @@ def publish(db, producer, batch, size):
 
     try:
         for row in rows:
-            event = {k: row[k] for k in ("event_id", "batch_id", "source_table", "source_id", "version")}
-            event["operation"] = "UPDATE" if row["previously_delivered"] else "INSERT"
-            event["payload"] = transform(row)
-            producer.produce(TOPICS[row["source_table"]], key=str(row["source_id"]), value=orjson.dumps(event),
+            producer.produce(TOPICS[row["source_table"]], key=str(row["source_id"]), value=orjson.dumps(make_event(row)),
                              on_delivery=lambda err, msg, i=row["stg_id"]: delivered(err, msg, i))
     finally:
         remaining = producer.flush(35)

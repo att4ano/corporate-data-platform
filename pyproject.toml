@@ -2,4 +2,8 @@
 name = "corporate-data-platform"
 version = "0.1.0"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "confluent-kafka>=2.16.2",
+    "orjson>=3.13.0",
+    "psycopg>=3.3.10",
+]

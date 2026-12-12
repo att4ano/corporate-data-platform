@@ -1,9 +1,16 @@
 """One invocation opens or resumes one snapshot. No Kafka or ClickHouse dependency."""
+from pathlib import Path
+
 from psycopg import sql
 
-from common import SOURCES, active, advance, fault
-from inventory import check_stock
-from validation import Catalog
+from .. import attempts
+from ..config import SOURCES, fault
+from ..postgres import active, advance
+from .inventory import check_stock
+from .validation import Catalog
+
+
+CHANGED_MOVEMENTS = Path(__file__).with_name("changed_movements.sql").read_text()
 
 
 def start(db):
@@ -11,13 +18,32 @@ def start(db):
         # All generator writers reserve this counter before modifying OLTP.
         # Wait for the previous writer to commit before taking the clock cut.
         high = db.execute("SELECT last_id FROM oltp.change_clock WHERE singleton FOR UPDATE").fetchone()
-        return db.execute("""
+        batch_id = db.execute("""
             INSERT INTO etl.batch (mode, low_id, high_id, stage, lower_bounds, upper_bound)
             SELECT CASE WHEN count(batch_id) = 0 THEN 'initial' ELSE 'incremental' END,
                    min(change_id), %s, 'STARTED',
                    jsonb_object_agg(source_table, modified_before), clock_timestamp()
             FROM etl.watermarks RETURNING batch_id
         """, (high["last_id"],)).fetchone()["batch_id"]
+        attempts.begin(db, batch_id)
+        return batch_id
+
+
+def extract_movements(db, batch_id, bounds, last, size):
+    # WITH HOLD keeps only the ordered delta keys across chunk commits. A
+    # restarted process reconstructs the remaining keys from the same cut.
+    params = {"low": bounds["low_id"], "high": bounds["high_id"], "after": last}
+    with db.cursor(name="changed_movements", withhold=True) as keys:
+        with db.transaction():
+            keys.execute(CHANGED_MOVEMENTS, params)
+        while chunk := keys.fetchmany(size):
+            db.execute("""
+                INSERT INTO stg.events (batch_id, source_table, source_id, source_modified_at, version, payload)
+                SELECT %s, 'movements', source_id, source_modified_at, version, payload
+                FROM etl.source_movements
+                WHERE source_id=ANY(%s::bigint[]) AND version <= %s ORDER BY source_id
+            """, (batch_id, [row["line_id"] for row in chunk], bounds["high_id"]))
+            fault("extract")
 
 
 def extract(db, batch_id, source, size):
@@ -40,6 +66,12 @@ def extract(db, batch_id, source, size):
         SELECT coalesce(max(source_id), 0) AS id FROM stg.events
         WHERE batch_id = %(batch)s AND source_table = %(source)s
     """, params).fetchone()["id"]
+    if source == "movements":
+        bounds = db.execute("SELECT mode, low_id, high_id FROM etl.batch WHERE batch_id=%s",
+                            (batch_id,)).fetchone()
+        if bounds["mode"] == "incremental":
+            extract_movements(db, batch_id, bounds, last, size)
+            return
     while True:
         chunk = db.execute(query, {**params, "after": last}).fetchone()
         if chunk["n"]:

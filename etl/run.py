@@ -2,10 +2,8 @@
 import argparse
 import sys
 
-from common import active, connect
-import consumer
-import extractor
-import publisher
+from pipeline import attempts
+from pipeline.postgres import active, connect
 
 
 def main():
@@ -20,19 +18,27 @@ def main():
         lock = db.execute("SELECT pg_try_advisory_lock(714025, hashtext(%s)) AS ok", (args.worker,)).fetchone()
         if not lock["ok"]:
             sys.exit(f"{args.worker} уже запущен")
+        # A restarted worker joins the same batch. A live worker picks up
+        # subsequent attempts opened by Extractor, never one per poll.
+        batch = active(db)
+        if batch and batch["status"] in attempts.STAGES[args.worker]:
+            attempts.begin(db, batch["batch_id"])
         try:
             if args.worker == "extractor":
+                from pipeline.extractor import worker as extractor
+
                 extractor.run(db, args.size)
             elif args.worker == "publisher":
+                from pipeline.publisher import worker as publisher
+
                 publisher.run(db, args.size, args.once)
             else:
-                consumer.run(db, args.size, args.once)
-        except Exception as exc:
-            batch = active(db)
-            if batch:
-                db.execute("""
-                    UPDATE etl.batch SET failed_stage=%s, error_message=%s WHERE batch_id=%s
-                """, (args.worker, str(exc)[:2000], batch["batch_id"]))
+                from pipeline.consumer import worker as consumer
+                from pipeline.loader.service import BatchLoader
+
+                consumer.run(BatchLoader(db), args.size, args.once)
+        except (Exception, KeyboardInterrupt) as exc:
+            attempts.fail(db, args.worker, exc)
             raise
 
 

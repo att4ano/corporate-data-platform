@@ -1,0 +1,26 @@
+43f6cd1c-3021-4309-ab46-c6c99cfc34a1 COMPLETED loaded=6 rejected=0
+1e19d745-7586-4d67-b30f-ea7b42daa89a COMPLETED loaded=0 rejected=0
+22b358d4-4ac2-4305-80a6-f19444ea27e9 COMPLETED loaded=4 rejected=0
+005c044e-2338-41e3-899b-fe769e785dd8 COMPLETED loaded=1 rejected=0
+4dabc390-89ff-4fd4-808a-e677fb386788 COMPLETED loaded=0 rejected=1
+8b3950bd-696c-4f66-bf50-50a1357afe53 COMPLETED loaded=1 rejected=0
+bad53f57-e561-46df-af6a-fff757d0df8d COMPLETED loaded=0 rejected=1
+e99df485-6490-488b-bf4a-aeccc147e6da COMPLETED loaded=2 rejected=2
+73d8a098-7fd6-4ca3-8f2a-1d0b86262f24 COMPLETED loaded=1 rejected=0
+f2d475b2-7d36-462b-b53d-46e60ca69e73 COMPLETED loaded=1 rejected=0
+33933503-9db3-47e4-b50f-1f121771eff6 COMPLETED loaded=2 rejected=0
+7475a823-41df-4fce-bd47-20c21a8b4f85 COMPLETED loaded=2 rejected=0
+attempts 43f6cd1c-3021-4309-ab46-c6c99cfc34a1 [(1, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 2, 0), (2, 'failed', 'publisher', 'ETL_FAIL_AFTER=kafka', 6, 0), (3, 'failed', 'consumer', 'ETL_FAIL_AFTER=clickhouse', 6, 0), (4, 'success', None, None, 6, 6)]
+attempts 005c044e-2338-41e3-899b-fe769e785dd8 [(7, 'failed', 'consumer', 'ETL_FAIL_AFTER=receipts', 1, 1), (8, 'failed', 'consumer', 'ETL_FAIL_AFTER=facts', 1, 1), (9, 'success', None, None, 1, 1)]
+correction movement=2 qty=5→4 closing ['15', '5'] → ['16', '4']
+dwh.fact_movement rows=3 unique=3
+mart.daily_turnover rows=4 unique=4
+mart.daily_stock rows=8 unique=8
+attempts 4dabc390-89ff-4fd4-808a-e677fb386788 [(10, 'failed', 'extractor', 'ETL_FAIL_AFTER=staging', 1, 0), (11, 'success', None, None, 1, 0)]
+quarantine {"qty": 0, "line_id": 4, "line_no": 1, "document": {"kind": "TRANSFER", "change_id": 4, "created_at": "2026-12-12T20:00:43.185753+00:00", "document_id": 4, "document_no": "T2", "modified_at": "2026-12-12T20:00:43.185938+00:00", "occurred_at": "2024-02-04T00:00:00+00:00", "supplier_id": null, "to_warehouse_id": 1, "from_warehouse_id": 1}, "change_id": 4, "created_at": "2026-12-12T20:00:43.185753+00:00", "product_id": 1, "unit_price": null, "document_id": 4, "modified_at": "2026-12-12T20:00:43.186033+00:00"} INVALID_QTY SAME_WAREHOUSE, Kafka +0, DWH +0
+attempts e99df485-6490-488b-bf4a-aeccc147e6da [(14, 'failed', 'extractor', 'ETL_FAIL_AFTER=staging', 2, 0), (15, 'success', None, None, 4, 2)]
+revision 9 line True header False ids [3]
+revision 10 line False header True ids [3, 5]
+attempts 7475a823-41df-4fce-bd47-20c21a8b4f85 [(19, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 1, 0), (20, 'success', None, None, 2, 2)]
+revision 11 line True header True ids [3, 5]
+OK: initial, empty, increment, correction, quarantine, stopped consumer, recovery, daily reconciliation

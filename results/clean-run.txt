@@ -1,0 +1,72 @@
+$ make run
+ba0b6147-9485-4137-a8e8-fd1af01de57e COMPLETED loaded=500176 rejected=0
+real 95.39
+
+$ make benchmark
+# Сравнение запросов
+
+Партия `ba0b6147-9485-4137-a8e8-fd1af01de57e`, ревизия 126, движений 500000 в каждой БД.
+Период [2024-01-01, 2026-01-01), Europe/Moscow.
+Клиент Darwin arm64, Python 3.12.13.
+PostgreSQL 17.12 (Debian 17.12-1.pgdg12+1), max_parallel_workers_per_gather=2, shared_buffers=128MB, work_mem=4MB.
+ClickHouse 26.3.77.6, max_threads=12, use_query_cache=false.
+
+Время в мс. Первая пара прогревочная. Проверка всех строк после каждой пары.
+
+| № | СУБД | Строк | Прогрев | 1 | 2 | 3 | 4 | 5 | Медиана |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | postgres | 10 | 36.208 | 35.815 | 34.799 | 35.731 | 34.963 | 35.250 | 35.250 |
+| 1 | clickhouse | 10 | 5.683 | 6.549 | 5.319 | 4.786 | 5.845 | 4.867 | 5.319 |
+| 5 | postgres | 3 | 38.421 | 39.801 | 38.748 | 38.061 | 38.775 | 38.069 | 38.748 |
+| 5 | clickhouse | 3 | 6.237 | 5.266 | 6.133 | 13.554 | 6.017 | 5.312 | 6.017 |
+| 7 | postgres | 12 | 32.992 | 31.781 | 32.284 | 31.594 | 31.857 | 32.923 | 31.857 |
+| 7 | clickhouse | 12 | 9.210 | 8.339 | 8.827 | 14.646 | 8.351 | 7.823 | 8.351 |
+
+Ответы совпали во всех 18 парах, граница загрузки не изменилась.
+
+$ make run BATCH=1
+0d93faba-0d2f-423c-ae6e-ff911914b803 COMPLETED loaded=10013 rejected=0
+real 13.41
+
+$ make status etl attempts trace audit plans analytics
+f8a54dc0-4b41-488e-9ad6-db854c24904a COMPLETED loaded=0 rejected=0
+      3 | f8a54dc0-4b41-488e-9ad6-db854c24904a | 2026-12-12 20:06:44.815941+00 | 2026-12-12 20:06:46.476982+00 | success |         0 |           0 |             0 |               |              |              0
+      2 | 0d93faba-0d2f-423c-ae6e-ff911914b803 | 2026-12-12 20:06:32.264438+00 | 2026-12-12 20:06:40.652722+00 | success |     10013 |       10013 |             0 |               |              |          10013
+      1 | ba0b6147-9485-4137-a8e8-fd1af01de57e | 2026-12-12 20:05:14.604005+00 | 2026-12-12 20:06:20.104583+00 | success |    500176 |      500176 |             0 |               |              |         500176
+dwh.fact_movement → mart.daily_turnover → mart.daily_stock
+movements:1:2	RECEIPT	15	2024-01-01	160	1	15	0	0	13	0	2
+batch=f8a54dc0-4b41-488e-9ad6-db854c24904a revision=130 read=0 loaded=0 rejected=0
+oltp.v_stock_movement rows=510000
+dwh.fact_movement rows=510000 unique=510000
+mart.daily_turnover rows=342309 unique=342309
+mart.daily_stock rows=470939 unique=470939
+pairs=660 stock=1568554 receipt_rub=3038246486.32 shipment_rub=2880547564.55 turnover_rub=5918794050.87
+OK: matched daily rows=470939, all warehouse and product totals agree
+Партия f8a54dc0-4b41-488e-9ad6-db854c24904a (130, 130] [2026-12-12T20:06:32.2635+00:00, 2026-12-12 20:06:44.815165+00:00)
+Execution Time: 48.172 ms
+Execution Time: 0.018 ms
+Наборы ключей совпали, движений 0.
+Партия 0d93faba-0d2f-423c-ae6e-ff911914b803 (126, 130] [2026-12-12T20:05:14.602814+00:00, 2026-12-12 20:06:32.263500+00:00)
+Execution Time: 48.666 ms
+Execution Time: 8.144 ms
+Наборы ключей совпали, движений 10000.
+## № 1 · строк 10
+## № 2 · строк 10
+## № 3 · строк 24
+## № 4 · строк 24
+## № 5 · строк 3
+## № 6 · строк 1095
+## № 7 · строк 12
+## № 8 · строк 1
+## № 9 · строк 35
+## № 10 · строк 96
+
+$ make verify
+correction movement=2 qty=5→4 closing ['15', '5'] → ['16', '4']
+dwh.fact_movement rows=3 unique=3
+mart.daily_turnover rows=4 unique=4
+mart.daily_stock rows=8 unique=8
+revision 9 line True header False ids [3]
+revision 10 line False header True ids [3, 5]
+revision 11 line True header True ids [3, 5]
+OK: initial, empty, increment, correction, quarantine, stopped consumer, recovery, daily reconciliation
