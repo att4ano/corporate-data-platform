@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: warehouse
       POSTGRES_USER: warehouse
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-warehouse_local}
+      POSTGRES_PASSWORD: warehouse
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
