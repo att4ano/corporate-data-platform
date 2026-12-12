@@ -31,7 +31,10 @@ def prepare_catalog(cur, batch, seed, starts_at, revision):
             "INSERT INTO oltp.supplier (supplier_code, name, created_at, change_id) VALUES (%s, %s, %s, %s)",
             [(f"SUP-{i:02}", f"Поставщик {i:02}", starts_at, revision) for i in range(1, 13)],
         )
-    else:
+
+    cur.execute("SELECT category_code, category_id FROM oltp.category")
+    category_ids = dict(cur.fetchall())
+    if batch:
         cur.execute("""
             SELECT v.product_id, v.category_id, v.name
             FROM oltp.product_version v JOIN oltp.product p USING (product_id)
@@ -39,7 +42,18 @@ def prepare_catalog(cur, batch, seed, starts_at, revision):
             ORDER BY p.sku
         """, ("GEN-%", starts_at))
         current = cur.fetchall()
-        for product_id, category_id, name in rng.sample(current, min(4, len(current))):
+        # Switches and lights can be classified under either related category.
+        electrical, lighting = category_ids["CAT-04"], category_ids["CAT-06"]
+        alternate = {electrical: lighting, lighting: electrical}
+        candidates = [row for row in current if row[1] in alternate]
+        changes = []
+        if candidates:
+            selected = rng.choice(candidates)
+            current.remove(selected)
+            product_id, category_id, name = selected
+            changes.append((product_id, alternate[category_id], name))
+        changes.extend(rng.sample(current, min(4 - len(changes), len(current))))
+        for product_id, category_id, name in changes:
             cur.execute("""
                 UPDATE oltp.product_version SET valid_to = %s, change_id = %s, modified_at = clock_timestamp()
                 WHERE product_id = %s AND valid_to IS NULL
@@ -50,8 +64,6 @@ def prepare_catalog(cur, batch, seed, starts_at, revision):
                 VALUES (%s, %s, %s, %s, %s, %s)
             """, (product_id, category_id, new_name, starts_at, starts_at, revision))
 
-    cur.execute("SELECT category_code, category_id FROM oltp.category")
-    category_ids = dict(cur.fetchall())
     for i in range(160 if batch == 0 else 5):
         category = i % len(FAMILIES) if batch == 0 else rng.randrange(len(FAMILIES))
         sku = f"GEN-{batch:010d}-{i + 1:05d}"

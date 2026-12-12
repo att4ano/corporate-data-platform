@@ -1,0 +1,9 @@
+[project]
+name = "warehouse-etl"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "psycopg[binary]==3.3.6",
+    "confluent-kafka==2.8.2",
+    "orjson==3.10.18",
+]

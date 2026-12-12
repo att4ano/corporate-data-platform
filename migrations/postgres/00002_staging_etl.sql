@@ -45,7 +45,6 @@ CREATE TABLE stg.balance_check (
     PRIMARY KEY (batch_id, warehouse_id, product_id)
 );
 
--- A copy outlives the staging retention period.
 CREATE TABLE etl.quarantine (
     batch_id uuid NOT NULL REFERENCES etl.batch,
     raw_no bigint NOT NULL CHECK (raw_no > 0),

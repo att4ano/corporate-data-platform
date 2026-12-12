@@ -17,6 +17,10 @@ from simulation import generate_chunk
 
 # A chunk is the unit of both random generation and transactional recovery.
 CHUNK_ROWS = 4_000
+MOSCOW = ZoneInfo("Europe/Moscow")
+# dwh.dim_date contains all 65,536 days representable by ClickHouse Date.
+FIRST_DAY = date(1970, 1, 1)
+LAST_DAY = FIRST_DAY + timedelta(days=65_535)
 
 
 def arguments():
@@ -44,12 +48,16 @@ def reserve_revision(cur):
     return cur.fetchone()[0]
 
 
+def period_end(start, days):
+    # A Moscow calendar day can be shorter or longer than 24 hours.
+    return (start.astimezone(MOSCOW) + timedelta(days=days)).astimezone(timezone.utc)
+
+
 def open_run(cur, args):
     """Create the catalog changes and run record together, or resume a committed chunk."""
     requested_start = None
     if args.mode == "initial":
-        requested_start = datetime.combine(args.start_date, time.min, ZoneInfo("Europe/Moscow"))
-    duration = timedelta(days=args.days)
+        requested_start = datetime.combine(args.start_date, time.min, MOSCOW)
     cur.execute("""
         SELECT seed, starts_at, ends_at, target_rows, rows_done
         FROM generator.run WHERE batch_no = %s
@@ -57,7 +65,9 @@ def open_run(cur, args):
     existing = cur.fetchone()
     if existing is not None:
         seed, start, end, target, progress = existing
-        if (seed != args.seed or target != args.movements or end - start != duration
+        # Older runs used fixed 24-hour days. Keep their saved interval on retry.
+        same_period = end == period_end(start, args.days) or end - start == timedelta(days=args.days)
+        if (seed != args.seed or target != args.movements or not same_period
                 or (requested_start is not None and requested_start != start)):
             raise ValueError(f"Порция {args.batch} уже существует с другими параметрами.")
         return start, end, progress
@@ -85,7 +95,10 @@ def open_run(cur, args):
         start = previous[0]
         if last_event is not None and last_event >= start:
             start = last_event + timedelta(microseconds=1)
-    end = start + duration
+    end = period_end(start, args.days)
+    last_day = (end - timedelta(microseconds=1)).astimezone(MOSCOW).date()
+    if start.astimezone(MOSCOW).date() < FIRST_DAY or last_day > LAST_DAY:
+        raise ValueError(f"Период выходит за границы календаря ClickHouse ({FIRST_DAY} — {LAST_DAY}).")
     cur.execute("""
         INSERT INTO generator.run (batch_no, seed, starts_at, ends_at, target_rows)
         VALUES (%s, %s, %s, %s, %s)
@@ -139,7 +152,14 @@ def generate(conn, args):
     if progress == args.movements:
         return
 
-    products = [r[0] for r in conn.execute("SELECT product_id FROM oltp.product ORDER BY sku")]
+    # Any product in the sample can be used at any instant of the run.
+    products = [r[0] for r in conn.execute("""
+        SELECT p.product_id
+        FROM oltp.product p JOIN oltp.product_version v USING (product_id)
+        GROUP BY p.product_id
+        HAVING range_agg(tstzrange(v.valid_from, v.valid_to)) @> tstzrange(%s, %s)
+        ORDER BY p.sku
+    """, (start, end))]
     warehouses = [r[0] for r in conn.execute("SELECT warehouse_id FROM oltp.warehouse ORDER BY warehouse_code")]
     suppliers = [r[0] for r in conn.execute("SELECT supplier_id FROM oltp.supplier ORDER BY supplier_code")]
     while progress < args.movements:
@@ -165,7 +185,7 @@ def main():
         with psycopg.connect(
             host=os.getenv("PGHOST", "127.0.0.1"), port=os.getenv("PGPORT", "5432"),
             dbname=os.getenv("PGDATABASE", "warehouse"), user=os.getenv("PGUSER", "warehouse"),
-            password=os.getenv("PGPASSWORD", os.getenv("POSTGRES_PASSWORD", "warehouse_local")),
+            password=os.getenv("PGPASSWORD", os.getenv("POSTGRES_PASSWORD", "warehouse")),
             options="-c timezone=UTC", autocommit=True,
         ) as conn:
             generate(conn, args)
