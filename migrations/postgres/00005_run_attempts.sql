@@ -5,6 +5,6 @@ ALTER TABLE etl.run_log
 CREATE UNIQUE INDEX run_log_one_open ON etl.run_log (batch_id) WHERE status = 'running';
 
 INSERT INTO etl.run_log (batch_id, started_at, rows_read, rows_rejected, rows_published, rows_loaded)
-SELECT batch_id, started_at, rows_read, rows_rejected, rows_published, rows_loaded
-FROM etl.batch_log WHERE status <> 'COMPLETED'
+SELECT batch_id, created_at, rows_read, rows_rejected, rows_published, rows_loaded
+FROM etl.batch WHERE upper_bound IS NOT NULL AND stage <> 'COMPLETED'
 ON CONFLICT DO NOTHING;

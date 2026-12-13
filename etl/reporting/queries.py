@@ -35,11 +35,11 @@ def examples(params, number, limit):
 
 def snapshot(db):
     batch = db.execute("""
-        SELECT batch_id, high_id, status, rows_read, rows_rejected, rows_loaded,
+        SELECT batch_id, high_id, stage, rows_read, rows_rejected, rows_loaded,
                (SELECT last_id FROM oltp.change_clock) AS current_id
-        FROM etl.batch_log ORDER BY started_at DESC LIMIT 1
+        FROM etl.batch WHERE upper_bound IS NOT NULL ORDER BY created_at DESC LIMIT 1
     """).fetchone()
-    if not batch or batch["status"] != "COMPLETED" or batch["high_id"] != batch["current_id"]:
+    if not batch or batch["stage"] != "COMPLETED" or batch["high_id"] != batch["current_id"]:
         raise RuntimeError(f"Сначала завершите ETL, источник и DWH должны быть на одной ревизии. {batch}")
     return batch
 
@@ -56,7 +56,7 @@ def check_rows(pg, ch):
 
 def benchmark(db, params):
     batch = snapshot(db)
-    n = db.execute("SELECT count(*) n FROM oltp.v_stock_movement").fetchone()["n"]
+    n = db.execute("SELECT count(*) n FROM oltp.stock_line").fetchone()["n"]
     if not n or query("SELECT count(), uniqExact(movement_id) FROM dwh.fact_movement") != f"{n}\t{n}":
         raise RuntimeError("Проверьте число и уникальность движений")
     print("# Сравнение запросов\n")

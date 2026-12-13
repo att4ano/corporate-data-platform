@@ -1,4 +1,5 @@
 from .. import attempts
+from ..postgres import STAGED_MOVEMENTS
 
 
 def delivered_ids(db, batch_id, ids):
@@ -42,10 +43,10 @@ def receipt_counts(db, batch_id):
 
 
 def save_stock(db, batch_id):
-    db.execute("""
+    db.execute(f"""
         INSERT INTO etl.movement_state (movement_id, occurred_at, product_id, from_id, to_id, qty)
         SELECT movement_id, occurred_at, product_id, from_id, to_id, qty
-        FROM etl.staged_movements WHERE batch_id=%s AND status='PUBLISHED'
+        FROM ({STAGED_MOVEMENTS}) m WHERE status='PUBLISHED'
         ON CONFLICT (movement_id) DO UPDATE SET
             occurred_at=excluded.occurred_at, product_id=excluded.product_id,
             from_id=excluded.from_id, to_id=excluded.to_id, qty=excluded.qty

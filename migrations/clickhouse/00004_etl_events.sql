@@ -22,3 +22,4 @@ CREATE TABLE IF NOT EXISTS dwh.dim_supplier_next AS dwh.dim_supplier;
 CREATE TABLE IF NOT EXISTS dwh.dim_warehouse_next AS dwh.dim_warehouse;
 CREATE TABLE IF NOT EXISTS dwh.fact_movement_next AS dwh.fact_movement;
 CREATE TABLE IF NOT EXISTS mart.daily_turnover_next AS mart.daily_turnover;
+CREATE TABLE IF NOT EXISTS mart.daily_stock_next AS mart.daily_stock;

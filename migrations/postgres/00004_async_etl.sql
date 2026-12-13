@@ -16,13 +16,6 @@ ALTER TABLE etl.batch
 CREATE UNIQUE INDEX one_active_batch ON etl.batch ((true))
     WHERE upper_bound IS NOT NULL AND stage <> 'COMPLETED';
 
-CREATE VIEW etl.batch_log AS
-SELECT batch_id, mode, stage AS status, created_at AS started_at, finished_at,
-       lower_bounds, upper_bound, low_id, high_id, rows_read, rows_rejected,
-       rows_read - rows_rejected AS expected_events, rows_published, rows_loaded,
-       failed_stage, error_message
-FROM etl.batch WHERE upper_bound IS NOT NULL;
-
 CREATE TABLE etl.watermarks (
     source_table text PRIMARY KEY,
     modified_before timestamptz NOT NULL DEFAULT '-infinity',
@@ -50,6 +43,8 @@ CREATE TABLE stg.products PARTITION OF stg.events FOR VALUES IN ('products');
 CREATE TABLE stg.suppliers PARTITION OF stg.events FOR VALUES IN ('suppliers');
 CREATE TABLE stg.warehouses PARTITION OF stg.events FOR VALUES IN ('warehouses');
 CREATE TABLE stg.movements PARTITION OF stg.events FOR VALUES IN ('movements');
+CREATE TABLE stg.revision_errors PARTITION OF stg.events
+    FOR VALUES IN ('stock_balance', 'stock_document', 'product', 'category');
 CREATE INDEX ON stg.events (batch_id, status, stg_id);
 CREATE INDEX ON stg.events (batch_id, source_id, version);
 CREATE UNIQUE INDEX ON stg.events (source_table, batch_id, event_id) WHERE status IN ('READY','PUBLISHED');
@@ -64,10 +59,6 @@ ALTER TABLE quarantine.rejected_rows RENAME COLUMN reason_detail TO error_messag
 ALTER TABLE quarantine.rejected_rows RENAME COLUMN detected_at TO rejected_at;
 ALTER TABLE quarantine.rejected_rows ADD COLUMN resolved_at timestamptz;
 CREATE INDEX ON quarantine.rejected_rows (source_table, source_id) WHERE resolved_at IS NULL;
-CREATE VIEW etl.quarantine AS
-SELECT batch_id, stg_id AS raw_no, error_code AS reason_code, source_table AS entity,
-       source_id, payload, error_message AS reason_detail, rejected_at AS detected_at
-FROM quarantine.rejected_rows;
 
 CREATE TABLE etl.delivery_receipts (
     batch_id uuid NOT NULL REFERENCES etl.batch,
@@ -81,28 +72,6 @@ CREATE TABLE etl.delivery_receipts (
 );
 CREATE INDEX ON etl.delivery_receipts (source_table, source_id, version DESC);
 
-CREATE VIEW etl.source_products AS
-SELECT v.product_version_id AS source_id,
-       greatest(v.modified_at, p.modified_at, c.modified_at) AS source_modified_at,
-       greatest(v.change_id, p.change_id, c.change_id) AS version,
-       to_jsonb(v) || jsonb_build_object('product', to_jsonb(p), 'category', to_jsonb(c)) AS payload
-FROM oltp.product_version v JOIN oltp.product p USING (product_id)
-JOIN oltp.category c USING (category_id);
-
-CREATE VIEW etl.source_suppliers AS
-SELECT supplier_id AS source_id, modified_at AS source_modified_at, change_id AS version,
-       to_jsonb(s) AS payload FROM oltp.supplier s;
-
-CREATE VIEW etl.source_warehouses AS
-SELECT warehouse_id AS source_id, modified_at AS source_modified_at, change_id AS version,
-       to_jsonb(w) AS payload FROM oltp.warehouse w;
-
-CREATE VIEW etl.source_movements AS
-SELECT l.line_id AS source_id, greatest(l.modified_at, d.modified_at) AS source_modified_at,
-       greatest(l.change_id, d.change_id) AS version,
-       to_jsonb(l) || jsonb_build_object('document', to_jsonb(d)) AS payload
-FROM oltp.stock_line l JOIN oltp.stock_document d USING (document_id);
-
 CREATE TABLE etl.movement_state (
     movement_id bigint PRIMARY KEY,
     occurred_at timestamptz NOT NULL,
@@ -111,12 +80,3 @@ CREATE TABLE etl.movement_state (
     to_id bigint,
     qty integer NOT NULL
 );
-
-CREATE VIEW etl.staged_movements AS
-SELECT batch_id, stg_id, status, source_id AS movement_id,
-       (payload #>> '{document,occurred_at}')::timestamptz AS occurred_at,
-       (payload ->> 'product_id')::bigint AS product_id,
-       (payload #>> '{document,from_warehouse_id}')::bigint AS from_id,
-       (payload #>> '{document,to_warehouse_id}')::bigint AS to_id,
-       (payload ->> 'qty')::integer AS qty
-FROM stg.movements WHERE status IN ('READY', 'PUBLISHED');

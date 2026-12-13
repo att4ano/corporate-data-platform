@@ -1,0 +1,16 @@
+TRUNCATE TABLE mart.daily_stock_next SYNC;
+TRUNCATE TABLE mart.daily_stock SYNC;
+TRUNCATE TABLE mart.daily_turnover_next SYNC;
+TRUNCATE TABLE mart.daily_turnover SYNC;
+TRUNCATE TABLE dwh.fact_movement_next SYNC;
+TRUNCATE TABLE dwh.fact_movement_versions SYNC;
+TRUNCATE TABLE dwh.fact_movement SYNC;
+TRUNCATE TABLE dwh.dim_product_next SYNC;
+TRUNCATE TABLE dwh.dim_product_versions SYNC;
+TRUNCATE TABLE dwh.dim_product SYNC;
+TRUNCATE TABLE dwh.dim_supplier_next SYNC;
+TRUNCATE TABLE dwh.dim_supplier_versions SYNC;
+TRUNCATE TABLE dwh.dim_warehouse_next SYNC;
+TRUNCATE TABLE dwh.dim_warehouse_versions SYNC;
+ALTER TABLE dwh.dim_supplier DELETE WHERE supplier_sk != 0 SETTINGS mutations_sync = 1;
+ALTER TABLE dwh.dim_warehouse DELETE WHERE warehouse_sk != 0 SETTINGS mutations_sync = 1;

@@ -1,8 +1,8 @@
-from pipeline.extractor.worker import CHANGED_MOVEMENTS
+from pipeline.extractor.queries import CHANGED_MOVEMENTS, SOURCE_SQL
 from .queries import snapshot
 
-OLD = """
-    SELECT source_id AS line_id FROM etl.source_movements
+OLD = f"""
+    SELECT source_id AS line_id FROM ({SOURCE_SQL["movements"]}) m
     WHERE source_id > %(after)s AND version <= %(high)s
       AND source_modified_at >= %(since)s::timestamptz AND source_modified_at < %(until)s
     ORDER BY source_id
@@ -14,8 +14,8 @@ def explain(db):
     batches = db.execute("""
         SELECT DISTINCT ON (high_id > low_id) batch_id, low_id AS low, high_id AS high,
                lower_bounds->>'movements' AS since, upper_bound AS until, 0 AS after
-        FROM etl.batch_log WHERE status='COMPLETED' AND mode='incremental'
-        ORDER BY high_id > low_id, started_at DESC
+        FROM etl.batch WHERE upper_bound IS NOT NULL AND stage='COMPLETED' AND mode='incremental'
+        ORDER BY high_id > low_id, created_at DESC
     """).fetchall()
     if not batches:
         raise RuntimeError("Нужна хотя бы одна завершённая инкрементальная партия")

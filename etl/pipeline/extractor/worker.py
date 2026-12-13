@@ -1,15 +1,9 @@
-from pathlib import Path
-
-from psycopg import sql
-
 from .. import attempts
 from ..config import SOURCES, fault
 from ..postgres import active, advance
 from .inventory import check_stock
-from .validation import Catalog
-
-
-CHANGED_MOVEMENTS = Path(__file__).with_name("changed_movements.sql").read_text()
+from .queries import CHANGED_MOVEMENTS, INVALID_REVISIONS, SOURCE_SQL
+from .validation import REVISION_ONLY, Catalog
 
 
 def start(db):
@@ -32,19 +26,19 @@ def extract_movements(db, batch_id, bounds, last, size):
         with db.transaction():
             keys.execute(CHANGED_MOVEMENTS, params)
         while chunk := keys.fetchmany(size):
-            db.execute("""
+            db.execute(f"""
                 INSERT INTO stg.events (batch_id, source_table, source_id, source_modified_at, version, payload)
                 SELECT %s, 'movements', source_id, source_modified_at, version, payload
-                FROM etl.source_movements
+                FROM ({SOURCE_SQL["movements"]}) AS s
                 WHERE source_id=ANY(%s::bigint[]) AND version <= %s ORDER BY source_id
             """, (batch_id, [row["line_id"] for row in chunk], bounds["high_id"]))
             fault("extract")
 
 
 def extract(db, batch_id, source, size):
-    query = sql.SQL("""
+    query = f"""
         WITH slice AS (
-            SELECT s.* FROM {} s JOIN etl.batch b ON b.batch_id = %(batch)s
+            SELECT s.* FROM ({SOURCE_SQL[source]}) s JOIN etl.batch b ON b.batch_id = %(batch)s
             WHERE s.source_id > %(after)s AND s.version <= b.high_id
               AND s.source_modified_at >= (b.lower_bounds ->> %(source)s)::timestamptz
               AND s.source_modified_at < b.upper_bound
@@ -54,7 +48,7 @@ def extract(db, batch_id, source, size):
             SELECT %(batch)s, %(source)s, source_id, source_modified_at, version, payload
             FROM slice ORDER BY source_id RETURNING source_id
         ) SELECT max(source_id) AS last_id, count(*) AS n FROM copied
-    """).format(sql.Identifier("etl", "source_" + source))
+    """
     params = dict(batch=batch_id, source=source, size=size)
     last = db.execute("""
         SELECT coalesce(max(source_id), 0) AS id FROM stg.events
@@ -76,11 +70,16 @@ def extract(db, batch_id, source, size):
 
 
 def validate(db, batch_id, size):
-    catalog = Catalog(db)
-    for source in SOURCES:
+    db.execute(INVALID_REVISIONS, {"batch": batch_id, "standalone": list(REVISION_ONLY)})
+    catalog = Catalog(db, batch_id)
+    for source in SOURCES + REVISION_ONLY:
         with db.cursor(name="pending") as cursor:
             cursor.execute("""
-                SELECT *, row_number() OVER (PARTITION BY source_id, version ORDER BY stg_id) > 1 AS duplicate
+                SELECT *, row_number() OVER (
+                    PARTITION BY source_id, version,
+                        CASE WHEN source_table='stock_balance' THEN payload->'product_id' END
+                    ORDER BY stg_id
+                ) > 1 AS duplicate
                 FROM stg.events WHERE batch_id = %s AND source_table = %s AND status = 'PENDING'
                 ORDER BY stg_id
             """, (batch_id, source))

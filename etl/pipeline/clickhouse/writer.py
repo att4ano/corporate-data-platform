@@ -63,10 +63,14 @@ def rebuild(batch_id, expected):
     """)
     if totals != facts:
         raise RuntimeError(f"Не совпадают итоги фактов и витрины: {facts} / {totals}")
+    query("TRUNCATE TABLE mart.daily_stock_next")
+    query(Path(__file__).with_name("stock.sql").read_text())
+    negative = query("SELECT countIf(closing_qty < 0) FROM mart.daily_stock_next")
+    if int(negative):
+        raise RuntimeError(f"Обнаружены отрицательные дневные остатки: {negative}")
     for table, _ in TABLES.values():
         query(f"EXCHANGE TABLES dwh.{table} AND dwh.{table}_next")
     fault("facts")
     query("EXCHANGE TABLES mart.daily_turnover AND mart.daily_turnover_next")
-    negative = query("SELECT countIf(closing_qty < 0) FROM mart.daily_stock")
-    if int(negative):
-        raise RuntimeError(f"Обнаружены отрицательные дневные остатки: {negative}")
+    fault("turnover")
+    query("EXCHANGE TABLES mart.daily_stock AND mart.daily_stock_next")

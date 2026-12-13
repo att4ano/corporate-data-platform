@@ -24,7 +24,7 @@ def compare(db):
         WITH daily AS (
             SELECT (occurred_at AT TIME ZONE 'Europe/Moscow')::date AS day, wh, product_id,
                    sum(delta) net, sum(CASE WHEN unit_price IS NULL THEN 0 ELSE qty * unit_price END) money
-            FROM oltp.v_stock_movement
+            FROM oltp.stock_document JOIN oltp.stock_line USING (document_id)
             CROSS JOIN LATERAL (VALUES (from_warehouse_id, -qty), (to_warehouse_id, qty)) s(wh, delta)
             WHERE wh IS NOT NULL GROUP BY 1,2,3
         ), days AS (

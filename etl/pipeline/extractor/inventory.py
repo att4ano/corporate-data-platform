@@ -2,28 +2,26 @@ from collections import Counter
 
 from psycopg.rows import tuple_row
 
+from ..postgres import STAGED_MOVEMENTS
+
 
 def check_stock(db, batch_id):
-    if not db.execute("SELECT 1 FROM etl.staged_movements WHERE batch_id=%s LIMIT 1", (batch_id,)).fetchone():
+    if not db.execute(f"SELECT 1 FROM ({STAGED_MOVEMENTS}) m LIMIT 1", (batch_id,)).fetchone():
         return
     while True:
         stock = Counter()
         invalid = set()
         corrections = {}
-        for r in db.execute("""
+        for r in db.execute(f"""
             SELECT c.stg_id, p.product_id AS old_product, c.product_id
-            FROM etl.staged_movements c JOIN etl.movement_state p USING (movement_id)
-            WHERE c.batch_id=%s
+            FROM ({STAGED_MOVEMENTS}) c JOIN etl.movement_state p USING (movement_id)
         """, (batch_id,)):
             for product in (r["old_product"], r["product_id"]):
                 corrections.setdefault(product, set()).add(r["stg_id"])
         with db.cursor(name="ledger", row_factory=tuple_row) as cursor:
-            cursor.execute("""
-                WITH changes AS (
-                    SELECT stg_id, movement_id, occurred_at, product_id, from_id, to_id, qty
-                    FROM etl.staged_movements WHERE batch_id=%s
-                )
-                SELECT * FROM changes
+            cursor.execute(f"""
+                WITH changes AS ({STAGED_MOVEMENTS})
+                SELECT stg_id, movement_id, occurred_at, product_id, from_id, to_id, qty FROM changes
                 UNION ALL
                 SELECT NULL, p.* FROM etl.movement_state p
                 WHERE NOT EXISTS (SELECT FROM changes c WHERE c.movement_id=p.movement_id)

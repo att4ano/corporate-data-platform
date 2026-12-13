@@ -2,10 +2,14 @@ import json
 import os
 from decimal import Decimal
 from functools import partial
+from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import set_json_loads
+
+
+STAGED_MOVEMENTS = Path(__file__).with_name("staged_movements.sql").read_text()
 
 
 def connect():
@@ -20,7 +24,11 @@ def connect():
 
 
 def active(db):
-    return db.execute("SELECT * FROM etl.batch_log WHERE status <> 'COMPLETED'").fetchone()
+    return db.execute("""
+        SELECT batch_id, stage AS status, high_id, upper_bound, rows_rejected, rows_published, rows_loaded,
+               rows_read - rows_rejected AS expected_events
+        FROM etl.batch WHERE upper_bound IS NOT NULL AND stage <> 'COMPLETED'
+    """).fetchone()
 
 
 def advance(db, batch_id, current, target):

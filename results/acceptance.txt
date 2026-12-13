@@ -1,26 +1,46 @@
-43f6cd1c-3021-4309-ab46-c6c99cfc34a1 COMPLETED loaded=6 rejected=0
-1e19d745-7586-4d67-b30f-ea7b42daa89a COMPLETED loaded=0 rejected=0
-22b358d4-4ac2-4305-80a6-f19444ea27e9 COMPLETED loaded=4 rejected=0
-005c044e-2338-41e3-899b-fe769e785dd8 COMPLETED loaded=1 rejected=0
-4dabc390-89ff-4fd4-808a-e677fb386788 COMPLETED loaded=0 rejected=1
-8b3950bd-696c-4f66-bf50-50a1357afe53 COMPLETED loaded=1 rejected=0
-bad53f57-e561-46df-af6a-fff757d0df8d COMPLETED loaded=0 rejected=1
-e99df485-6490-488b-bf4a-aeccc147e6da COMPLETED loaded=2 rejected=2
-73d8a098-7fd6-4ca3-8f2a-1d0b86262f24 COMPLETED loaded=1 rejected=0
-f2d475b2-7d36-462b-b53d-46e60ca69e73 COMPLETED loaded=1 rejected=0
-33933503-9db3-47e4-b50f-1f121771eff6 COMPLETED loaded=2 rejected=0
-7475a823-41df-4fce-bd47-20c21a8b4f85 COMPLETED loaded=2 rejected=0
-attempts 43f6cd1c-3021-4309-ab46-c6c99cfc34a1 [(1, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 2, 0), (2, 'failed', 'publisher', 'ETL_FAIL_AFTER=kafka', 6, 0), (3, 'failed', 'consumer', 'ETL_FAIL_AFTER=clickhouse', 6, 0), (4, 'success', None, None, 6, 6)]
-attempts 005c044e-2338-41e3-899b-fe769e785dd8 [(7, 'failed', 'consumer', 'ETL_FAIL_AFTER=receipts', 1, 1), (8, 'failed', 'consumer', 'ETL_FAIL_AFTER=facts', 1, 1), (9, 'success', None, None, 1, 1)]
+d15c16f6-725f-42af-8b30-c73e474ffc6d COMPLETED loaded=6 rejected=0
+37db7368-01fc-441b-b39e-9447f0af2af1 COMPLETED loaded=0 rejected=0
+5cf3e191-ab5b-48f3-9422-fe44afc58b46 COMPLETED loaded=4 rejected=0
+90d9779c-1db7-4aaa-9777-810c8e2b4d5d COMPLETED loaded=1 rejected=0
+f4d282a1-a61e-4018-b895-d028b5fe38ec COMPLETED loaded=0 rejected=1
+6a4d0939-ac3d-4d71-8e04-49ca720afdb0 COMPLETED loaded=1 rejected=0
+237fb043-559a-4bea-ab35-42d0656181a5 COMPLETED loaded=0 rejected=1
+6f882991-72d3-43e5-8af9-6b898553c6cd COMPLETED loaded=2 rejected=1
+f243a458-2c1c-433c-b709-05a268b74dde COMPLETED loaded=2 rejected=0
+fa1fa47b-a24d-4e38-a4e1-ea17a7de7b5b COMPLETED loaded=1 rejected=0
+cf274526-b6df-4e9a-9784-3fe8b82bff62 COMPLETED loaded=2 rejected=0
+01fdadb5-bd6a-48fc-9a57-1c78d3a32a91 COMPLETED loaded=2 rejected=0
+6db87366-cdbb-44b3-9d21-155005dc0bd0 COMPLETED loaded=0 rejected=17
+a7d617e9-056f-43b9-bac6-eefb44195900 COMPLETED loaded=0 rejected=0
+87530138-4a38-4046-8798-54211fdae905 COMPLETED loaded=0 rejected=1
+249d890c-db64-4f40-95df-96405c2f53da COMPLETED loaded=4 rejected=0
+251a4031-0021-48ad-9bba-67839d8758c3 COMPLETED loaded=0 rejected=0
+dd311ac9-729a-4a90-a558-88e205410611 COMPLETED loaded=0 rejected=12
+cac77727-e555-4270-84bc-9444e7159c0b COMPLETED loaded=0 rejected=0
+bf58c979-f4af-4baa-93b4-99f866e0abb1 COMPLETED loaded=7 rejected=0
+89a843d2-3b1e-4cc9-a6f7-e94fd685a9ad COMPLETED loaded=0 rejected=0
+attempts d15c16f6-725f-42af-8b30-c73e474ffc6d [(1, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 2, 0), (2, 'failed', 'publisher', 'ETL_FAIL_AFTER=kafka', 6, 0), (3, 'failed', 'consumer', 'ETL_FAIL_AFTER=clickhouse', 6, 0), (4, 'success', None, None, 6, 6)]
+attempts 90d9779c-1db7-4aaa-9777-810c8e2b4d5d [(7, 'failed', 'consumer', 'ETL_FAIL_AFTER=receipts', 1, 1), (8, 'failed', 'consumer', 'ETL_FAIL_AFTER=facts', 1, 1), (9, 'failed', 'consumer', 'ETL_FAIL_AFTER=turnover', 1, 1), (10, 'success', None, None, 1, 1)]
 correction movement=2 qty=5→4 closing ['15', '5'] → ['16', '4']
 dwh.fact_movement rows=3 unique=3
 mart.daily_turnover rows=4 unique=4
 mart.daily_stock rows=8 unique=8
-attempts 4dabc390-89ff-4fd4-808a-e677fb386788 [(10, 'failed', 'extractor', 'ETL_FAIL_AFTER=staging', 1, 0), (11, 'success', None, None, 1, 0)]
-quarantine {"qty": 0, "line_id": 4, "line_no": 1, "document": {"kind": "TRANSFER", "change_id": 4, "created_at": "2026-12-12T20:00:43.185753+00:00", "document_id": 4, "document_no": "T2", "modified_at": "2026-12-12T20:00:43.185938+00:00", "occurred_at": "2024-02-04T00:00:00+00:00", "supplier_id": null, "to_warehouse_id": 1, "from_warehouse_id": 1}, "change_id": 4, "created_at": "2026-12-12T20:00:43.185753+00:00", "product_id": 1, "unit_price": null, "document_id": 4, "modified_at": "2026-12-12T20:00:43.186033+00:00"} INVALID_QTY SAME_WAREHOUSE, Kafka +0, DWH +0
-attempts e99df485-6490-488b-bf4a-aeccc147e6da [(14, 'failed', 'extractor', 'ETL_FAIL_AFTER=staging', 2, 0), (15, 'success', None, None, 4, 2)]
+attempts f4d282a1-a61e-4018-b895-d028b5fe38ec [(11, 'failed', 'extractor', 'ETL_FAIL_AFTER=staging', 1, 0), (12, 'success', None, None, 1, 0)]
+quarantine {"qty": 0, "line_id": 4, "line_no": 1, "document": {"kind": "TRANSFER", "change_id": 4, "created_at": "2026-12-13T10:59:26.075983+00:00", "document_id": 4, "document_no": "T2", "modified_at": "2026-12-13T10:59:26.076203+00:00", "occurred_at": "2024-02-04T00:00:00+00:00", "supplier_id": null, "to_warehouse_id": 1, "from_warehouse_id": 1}, "change_id": 4, "created_at": "2026-12-13T10:59:26.075983+00:00", "product_id": 1, "unit_price": null, "document_id": 4, "modified_at": "2026-12-13T10:59:26.076277+00:00"} INVALID_QTY SAME_WAREHOUSE, Kafka +0, DWH +0
 revision 9 line True header False ids [3]
 revision 10 line False header True ids [3, 5]
-attempts 7475a823-41df-4fce-bd47-20c21a8b4f85 [(19, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 1, 0), (20, 'success', None, None, 2, 2)]
+attempts 01fdadb5-bd6a-48fc-9a57-1c78d3a32a91 [(19, 'failed', 'extractor', 'ETL_FAIL_AFTER=extract', 1, 0), (20, 'success', None, None, 2, 2)]
 revision 11 line True header True ids [3, 5]
-OK: initial, empty, increment, correction, quarantine, stopped consumer, recovery, daily reconciliation
+quality 6db87366-cdbb-44b3-9d21-155005dc0bd0 rejected 17 reasons 25
+quality 87530138-4a38-4046-8798-54211fdae905 rejected 1 reasons 3
+dwh.fact_movement rows=5 unique=5
+mart.daily_turnover rows=7 unique=7
+mart.daily_stock rows=11 unique=11
+dwh.fact_movement rows=6 unique=6
+mart.daily_turnover rows=8 unique=8
+mart.daily_stock rows=15 unique=15
+dwh.fact_movement rows=6 unique=6
+mart.daily_turnover rows=8 unique=8
+mart.daily_stock rows=15 unique=15
+quality invalid change_id: 12 rejected, Kafka +0, DWH +0, 12 corrected, 7 published after correction
+OK: initial, empty, increment, correction, OLTP quarantine, reference recovery, Kafka replay, daily reconciliation
