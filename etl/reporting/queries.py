@@ -1,5 +1,6 @@
 import json
 import platform
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from statistics import median
@@ -8,6 +9,59 @@ from time import perf_counter_ns
 from pipeline.clickhouse.client import query
 
 ROOT = Path(__file__).resolve().parents[2] / "analytics"
+
+REPORTS = {
+    1: (
+        "Какие товары чаще всего участвуют в складских операциях?",
+        "Выбираем 10 товаров с наибольшим числом поступлений, отгрузок и перемещений (`movements`). "
+        "Одна строка на 100 штук считается одним движением.",
+    ),
+    2: (
+        "У каких товаров самый низкий денежный оборот?",
+        "Для каждого товара складываем стоимость поступлений и отгрузок в рублях (`rub`). "
+        "Показываем 10 наименьших значений, включая товары без оборота.",
+    ),
+    3: (
+        "Как менялись поступления и отгрузки по месяцам?",
+        "`receipts` и `shipments` показывают, сколько штук приняли и отгрузили. "
+        "`receipt_delta` и `shipment_delta` — разница с предыдущим месяцем. В первом месяце сравнения нет.",
+    ),
+    4: (
+        "В какие месяцы отгружали больше всего товара?",
+        "Сравниваем месяцы по количеству отгруженных штук (`units`) отдельно для каждого года. "
+        "Месяц с наибольшим объёмом получает `annual_rank = 1`.",
+    ),
+    5: (
+        "Сколько штук в среднем приходится на одно движение?",
+        "Считаем среднее количество (`avg_qty`) отдельно для поступлений (`RECEIPT`), "
+        "отгрузок (`SHIPMENT`) и перемещений между складами (`TRANSFER`).",
+    ),
+    6: (
+        "Как менялась закупочная цена товара № {product}?",
+        "Сравниваем цену за штуку (`unit_price`) с ценой предыдущего поступления (`previous`). "
+        "Положительное значение `change_rub` означает рост цены в рублях, отрицательное — снижение.",
+    ),
+    7: (
+        "Сколько товара и на какую сумму поставил каждый поставщик?",
+        "Для каждого поставщика суммируем поступления на все склады. "
+        "`units` — количество штук, `rub` — общая стоимость поставок в рублях.",
+    ),
+    8: (
+        "Сколько единиц товара № {product} осталось на складе № {warehouse}?",
+        "`on_date` — остаток в штуках на конец {as_of:%d.%m.%Y}. "
+        "`latest` — остаток на последнюю дату в хранилище (`last_day`).",
+    ),
+    9: (
+        "Каких товаров на складе № {warehouse} хватит меньше чем на три дня?",
+        "На {as_of:%d.%m.%Y} оцениваем запас в днях (`days_left`). "
+        "Для этого делим остаток (`closing_qty`) на среднесуточную отгрузку за последние 7 дней (`per_day`).",
+    ),
+    10: (
+        "Какую долю отгрузок выполняет каждый склад?",
+        "Для каждого месяца считаем, сколько штук отгрузил склад (`units`) и какой это процент "
+        "от отгрузок всех складов (`share_pct`). Если отгрузок не было, доля равна `NULL`.",
+    ),
+}
 
 
 def sql(system, number):
@@ -21,16 +75,27 @@ def clickhouse(statement, params):
 
 
 def examples(params, number, limit):
-    print("# Результаты ClickHouse\n")
-    print(" ".join(f"`{key}={value}`" for key, value in params.items()))
-    for i in [number] if number else range(1, 11):
+    print("# Складская аналитика · ClickHouse")
+    if number not in (8, 9):
+        label = "Период" if number else "Период для отчётов № 1–7 и 10"
+        last_day = params["end"] - timedelta(days=1)
+        print(f"\n{label} с {params['start']:%d.%m.%Y} по {last_day:%d.%m.%Y} включительно (Москва).")
+    for i in [number] if number else REPORTS:
+        title, description = REPORTS[i]
+        print(f"\n## № {i}. {title.format(**params)}\n")
+        print(description.format(**params))
         rows = clickhouse(sql("clickhouse", i), params)
-        print(f"\n## № {i} · строк {len(rows)}\n")
-        if rows:
-            print("| " + " | ".join(rows[0]) + " |")
-            print("|" + "---|" * len(rows[0]))
-            for row in rows[:limit or None]:
-                print("| " + " | ".join("NULL" if v is None else str(v) for v in row.values()) + " |")
+        if not rows:
+            print("\nПо выбранным условиям нет данных.")
+            continue
+        if i == 8 and rows[0]["last_day"] is None:
+            print("\nДля этого товара на выбранном складе пока нет истории остатков.")
+        print("\n| " + " | ".join(rows[0]) + " |")
+        print("|" + "---|" * len(rows[0]))
+        for row in rows[:limit or None]:
+            print("| " + " | ".join("NULL" if v is None else str(v) for v in row.values()) + " |")
+        if 0 < limit < len(rows):
+            print(f"\nПоказано {limit} из {len(rows)} строк.")
 
 
 def snapshot(db):

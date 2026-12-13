@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from checks.reconciliation import compare, unique_keys
+from checks.reconciliation import AUDIT_LINES, compare, unique_keys
 from pipeline.clickhouse.client import query
 from .queries import snapshot
 
@@ -22,14 +22,18 @@ def audit(db):
         WHERE batch_id=%s GROUP BY source_table ORDER BY source_table
     """, (batch["batch_id"],)):
         print(f"{source['source_table']} +{source['n']}")
-    n = db.execute("SELECT count(*) n FROM oltp.stock_line").fetchone()["n"]
-    print(f"oltp.stock_line rows={n}")
-    unique_keys(n)
-    source = db.execute("""
+    counts = db.execute(f"""
+        SELECT (SELECT count(*) FROM oltp.stock_line) AS total, count(*) AS accepted
+        FROM ({AUDIT_LINES}) AS lines
+    """).fetchone()
+    total, accepted = counts["total"], counts["accepted"]
+    print(f"oltp.stock_line rows={total} quarantined={total - accepted} accepted={accepted}")
+    unique_keys(accepted)
+    source = db.execute(f"""
         SELECT wh, product_id, sum(delta) AS stock,
                sum(CASE WHEN kind='RECEIPT' THEN qty * unit_price ELSE 0 END) AS receipts,
                sum(CASE WHEN kind='SHIPMENT' THEN qty * unit_price ELSE 0 END) AS shipments
-        FROM oltp.stock_document JOIN oltp.stock_line USING (document_id)
+        FROM oltp.stock_document JOIN ({AUDIT_LINES}) AS lines USING (document_id)
         CROSS JOIN LATERAL (VALUES (from_warehouse_id, -qty), (to_warehouse_id, qty)) s(wh, delta)
         WHERE wh IS NOT NULL GROUP BY 1,2
     """)

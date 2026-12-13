@@ -3,6 +3,18 @@ from decimal import Decimal
 from pipeline.clickhouse.client import query
 
 
+# Несколько причин отказа могут относиться к одной строке. Исправленные строки
+# снова участвуют в сверке, а отклонённый дубль не отменяет принятую запись.
+AUDIT_LINES = """
+    SELECT l.* FROM oltp.stock_line l
+    WHERE NOT EXISTS (
+        SELECT FROM quarantine.rejected_rows q
+        WHERE q.source_table = 'movements' AND q.source_id = l.line_id
+          AND q.resolved_at IS NULL AND q.error_code <> 'DUPLICATE_ROW'
+    )
+"""
+
+
 def unique(table, key):
     counts = query(f"SELECT count(), uniqExact({key}) FROM {table}")
     total, distinct = map(int, counts.split("\t"))
@@ -20,11 +32,11 @@ def unique_keys(n):
 
 
 def compare(db):
-    expected = db.execute("""
+    expected = db.execute(f"""
         WITH daily AS (
             SELECT (occurred_at AT TIME ZONE 'Europe/Moscow')::date AS day, wh, product_id,
                    sum(delta) net, sum(CASE WHEN unit_price IS NULL THEN 0 ELSE qty * unit_price END) money
-            FROM oltp.stock_document JOIN oltp.stock_line USING (document_id)
+            FROM oltp.stock_document JOIN ({AUDIT_LINES}) AS lines USING (document_id)
             CROSS JOIN LATERAL (VALUES (from_warehouse_id, -qty), (to_warehouse_id, qty)) s(wh, delta)
             WHERE wh IS NOT NULL GROUP BY 1,2,3
         ), days AS (

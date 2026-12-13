@@ -30,11 +30,14 @@ def arguments():
     increment.add_argument("--batch", required=True, type=int, help="номер порции, начиная с 1")
     for mode, rows, days in ((initial, 500_000, 730), (increment, 10_000, 7)):
         mode.add_argument("--seed", type=int, default=42, help="начальное значение ГПСЧ")
-        mode.add_argument("--movements", type=int, default=rows, help="точное число строк движения")
+        mode.add_argument("--movements", type=int, default=rows, help="число корректных движений")
+        mode.add_argument("--invalid", type=int, default=0, help="дополнительные ошибочные строки для проверки карантина")
         mode.add_argument("--days", type=int, default=days, help="длительность моделируемого периода")
     args = parser.parse_args()
     if args.days < 1 or args.movements < 1:
         parser.error("--days и --movements должны быть положительными")
+    if not 0 <= args.invalid <= 2**31 - 1:
+        parser.error("--invalid должен быть от 0 до 2147483647")
     if args.mode == "increment" and args.batch < 1:
         parser.error("--batch для increment должен быть не меньше 1")
     return args
@@ -134,6 +137,42 @@ def write_documents(cur, documents, balances, revision):
     """, [(wh, product, balances[wh, product], revision) for wh, product in touched])
 
 
+def add_invalid_lines(cur, batch, count, occurred_at, warehouse, supplier, product):
+    """Один тестовый документ на порцию. Ошибочные позиции не меняют остатки."""
+    number = f"WH-{batch:06d}-DEMO"
+    cur.execute("""
+        SELECT count(*) FROM oltp.stock_document JOIN oltp.stock_line USING (document_id)
+        WHERE document_no = %s
+    """, (number,))
+    existing = cur.fetchone()[0]
+    if existing:
+        if existing != count:
+            raise ValueError(f"Для порции {batch} уже задано INVALID={existing}. Используйте следующую порцию.")
+        return False
+
+    revision = reserve_revision(cur)
+    cur.execute("""
+        INSERT INTO oltp.stock_document
+            (document_no, kind, occurred_at, to_warehouse_id, supplier_id, created_at, change_id)
+        VALUES (%s, 'RECEIPT', %s, %s, %s, %s, %s) RETURNING document_id
+    """, (number, occurred_at, warehouse, supplier, occurred_at, revision))
+    document_id = cur.fetchone()[0]
+    with cur.copy("""
+        COPY oltp.stock_line (document_id, line_no, product_id, qty, unit_price, created_at, change_id)
+        FROM STDIN
+    """) as writer:
+        for i in range(1, count + 1):
+            # В каждой позиции нарушаем ровно одно правило.
+            if i % 3 == 1:
+                line_no, qty, price = i, 0, 100
+            elif i % 3 == 2:
+                line_no, qty, price = i, 1, 0
+            else:
+                line_no, qty, price = -i, 1, 100
+            writer.write_row((document_id, line_no, product, qty, price, occurred_at, revision))
+    return True
+
+
 def generate(conn, args):
     locked = conn.execute("SELECT pg_try_advisory_lock(714025, 1)").fetchone()[0]
     if not locked:
@@ -142,7 +181,7 @@ def generate(conn, args):
         start, end, progress = open_run(cur, args)
     print(f"Порция {args.batch}, seed={args.seed}, {start.isoformat()} — {end.isoformat()}, "
           f"готово {progress}/{args.movements}", flush=True)
-    if progress == args.movements:
+    if progress == args.movements and not args.invalid:
         return
 
     products = [r[0] for r in conn.execute("""
@@ -169,6 +208,12 @@ def generate(conn, args):
         progress += count
         if progress == args.movements or progress % 40_000 == 0:
             print(f"Порция {args.batch}: сохранено {progress}/{args.movements} движений", flush=True)
+
+    if args.invalid:
+        with conn.transaction(), conn.cursor() as cur:
+            added = add_invalid_lines(cur, args.batch, args.invalid, start, warehouses[0], suppliers[0], products[0])
+        action = "добавлены" if added else "уже существуют"
+        print(f"Порция {args.batch}, тестовые строки для карантина ({args.invalid}) {action}", flush=True)
 
 
 def main():

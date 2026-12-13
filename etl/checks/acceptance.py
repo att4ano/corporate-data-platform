@@ -12,6 +12,7 @@ from checks.quality import (
 from checks.reconciliation import compare, unique_keys
 from pipeline.clickhouse.client import query
 from pipeline.config import BROKERS, TOPICS
+from reporting.validation import audit
 
 
 def worker(name, failure="", size=3):
@@ -341,6 +342,7 @@ def verify(db):
     assert last(db)["batch_id"] == pipeline_rejected
     assert offset_ranges() == offsets and query("SELECT count() FROM dwh.fact_movement WHERE movement_id=4") == "0"
     assert {r["error_code"] for r in db.execute("SELECT error_code FROM quarantine.rejected_rows")} == {"SAME_WAREHOUSE", "INVALID_QTY"}
+    audit(db)  # Одно отклонённое движение с двумя причинами учитывается один раз.
     print("quarantine", db.execute("""
         SELECT payload::text AS raw FROM quarantine.rejected_rows WHERE error_code='SAME_WAREHOUSE'
     """).fetchone()["raw"], "INVALID_QTY SAME_WAREHOUSE, Kafka +0, DWH +0")
@@ -354,7 +356,7 @@ def verify(db):
         COMMIT;
     """)
     pipeline(db, 1)
-    compare(db)
+    audit(db)  # После исправления в сверке участвуют все четыре движения.
     assert db.execute("SELECT count(resolved_at) n FROM quarantine.rejected_rows WHERE batch_id=%s",
                       (pipeline_rejected,)).fetchone()["n"] == 2
     db.execute("""
