@@ -1,4 +1,3 @@
-"""Publish only validated records. A broker acknowledgement belongs to one stg_id."""
 import time
 
 import orjson

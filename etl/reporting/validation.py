@@ -1,4 +1,3 @@
-"""Cross-layer checks on a quiescent warehouse and a single-event walkthrough."""
 from decimal import Decimal
 
 from checks.reconciliation import compare, unique_keys

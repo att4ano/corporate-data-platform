@@ -1,4 +1,3 @@
-"""PostgreSQL connection and shared batch state."""
 import json
 import os
 from decimal import Decimal

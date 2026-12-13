@@ -1,4 +1,3 @@
-"""Append typed events, then rebuild consistent reporting tables for a closed batch."""
 from pathlib import Path
 
 import orjson
@@ -28,15 +27,12 @@ def append(source, events):
 
 
 def rebuild(batch_id, expected):
-    # The UUID comes from PostgreSQL, never from a user-supplied SQL fragment.
     for source, (table, key) in TABLES.items():
         incoming = f"SELECT * FROM dwh.{table}_versions WHERE batch_id = '{batch_id}'"
         actual = query(f"SELECT uniqExact(event_id) FROM ({incoming})")
         if int(actual) != expected.get(source, 0):
             raise RuntimeError(f"Неполная загрузка {source} в ClickHouse: {actual}")
         query(f"TRUNCATE TABLE dwh.{table}_next")
-        # Choose the entire row together, including NULLs. A move to another
-        # report month must also remove the old day from the public fact.
         query(f"""
             INSERT INTO dwh.{table}_next
             SELECT * FROM (SELECT * FROM dwh.{table} UNION ALL {incoming})

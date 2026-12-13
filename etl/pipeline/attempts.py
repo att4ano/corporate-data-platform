@@ -1,11 +1,8 @@
-"""A run spans workers and ends at a reported failure or the batch commit."""
-
 STAGES = {"extractor": ["STARTED"], "publisher": ["VALIDATED"],
           "consumer": ["VALIDATED", "PUBLISHED", "LOADED"]}
 
 
 def begin(db, batch_id):
-    # Concurrent workers share one running attempt, including in live mode.
     db.execute("""
         INSERT INTO etl.run_log (batch_id, rows_read, rows_rejected, rows_published, rows_loaded)
         SELECT batch_id, rows_read, rows_rejected, rows_published, rows_loaded
@@ -16,8 +13,6 @@ def begin(db, batch_id):
 
 
 def finish(db, batch_id, worker=None, error=None):
-    # Take cumulative counters from the durable batch, never add retries.
-    # A failed extraction may have committed staging rows before validation.
     result = db.execute("""
         UPDATE etl.run_log r
         SET finished_at=clock_timestamp(), status=%s, failed_stage=%s, error_message=%s,

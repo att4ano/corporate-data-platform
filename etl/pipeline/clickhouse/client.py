@@ -1,4 +1,3 @@
-"""ClickHouse HTTP transport."""
 import os
 from urllib.error import HTTPError
 from urllib.parse import urlencode

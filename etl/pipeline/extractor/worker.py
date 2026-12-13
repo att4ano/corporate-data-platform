@@ -1,4 +1,3 @@
-"""One invocation opens or resumes one snapshot. No Kafka or ClickHouse dependency."""
 from pathlib import Path
 
 from psycopg import sql
@@ -15,8 +14,6 @@ CHANGED_MOVEMENTS = Path(__file__).with_name("changed_movements.sql").read_text(
 
 def start(db):
     with db.transaction():
-        # All generator writers reserve this counter before modifying OLTP.
-        # Wait for the previous writer to commit before taking the clock cut.
         high = db.execute("SELECT last_id FROM oltp.change_clock WHERE singleton FOR UPDATE").fetchone()
         batch_id = db.execute("""
             INSERT INTO etl.batch (mode, low_id, high_id, stage, lower_bounds, upper_bound)
@@ -30,8 +27,6 @@ def start(db):
 
 
 def extract_movements(db, batch_id, bounds, last, size):
-    # WITH HOLD keeps only the ordered delta keys across chunk commits. A
-    # restarted process reconstructs the remaining keys from the same cut.
     params = {"low": bounds["low_id"], "high": bounds["high_id"], "after": last}
     with db.cursor(name="changed_movements", withhold=True) as keys:
         with db.transaction():
@@ -47,7 +42,6 @@ def extract_movements(db, batch_id, bounds, last, size):
 
 
 def extract(db, batch_id, source, size):
-    # A committed chunk is also its own cursor. An interrupted INSERT is atomic.
     query = sql.SQL("""
         WITH slice AS (
             SELECT s.* FROM {} s JOIN etl.batch b ON b.batch_id = %(batch)s
@@ -143,6 +137,5 @@ def run(db, size):
     fault("staging")
     with db.transaction():
         validate(db, batch_id, size)
-        # Refresh the row estimates before the first poll of a large initial load.
         db.execute("ANALYZE stg.events")
         advance(db, batch_id, "STARTED", "VALIDATED")

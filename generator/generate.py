@@ -2,7 +2,6 @@
 # requires-python = ">=3.10"
 # dependencies = ["psycopg[binary]==3.3.6"]
 # ///
-"""Generate deterministic warehouse history in the project's PostgreSQL source."""
 import argparse
 import os
 import sys
@@ -15,10 +14,8 @@ from catalog import prepare_catalog
 from simulation import generate_chunk
 
 
-# A chunk is the unit of both random generation and transactional recovery.
 CHUNK_ROWS = 4_000
 MOSCOW = ZoneInfo("Europe/Moscow")
-# dwh.dim_date contains all 65,536 days representable by ClickHouse Date.
 FIRST_DAY = date(1970, 1, 1)
 LAST_DAY = FIRST_DAY + timedelta(days=65_535)
 
@@ -49,12 +46,10 @@ def reserve_revision(cur):
 
 
 def period_end(start, days):
-    # A Moscow calendar day can be shorter or longer than 24 hours.
     return (start.astimezone(MOSCOW) + timedelta(days=days)).astimezone(timezone.utc)
 
 
 def open_run(cur, args):
-    """Create the catalog changes and run record together, or resume a committed chunk."""
     requested_start = None
     if args.mode == "initial":
         requested_start = datetime.combine(args.start_date, time.min, MOSCOW)
@@ -65,7 +60,6 @@ def open_run(cur, args):
     existing = cur.fetchone()
     if existing is not None:
         seed, start, end, target, progress = existing
-        # Older runs used fixed 24-hour days. Keep their saved interval on retry.
         same_period = end == period_end(start, args.days) or end - start == timedelta(days=args.days)
         if (seed != args.seed or target != args.movements or not same_period
                 or (requested_start is not None and requested_start != start)):
@@ -141,7 +135,6 @@ def write_documents(cur, documents, balances, revision):
 
 
 def generate(conn, args):
-    # A session lock spans chunk commits and is released on disconnect.
     locked = conn.execute("SELECT pg_try_advisory_lock(714025, 1)").fetchone()[0]
     if not locked:
         raise ValueError("Другой экземпляр генератора уже работает с этой базой.")
@@ -152,7 +145,6 @@ def generate(conn, args):
     if progress == args.movements:
         return
 
-    # Any product in the sample can be used at any instant of the run.
     products = [r[0] for r in conn.execute("""
         SELECT p.product_id
         FROM oltp.product p JOIN oltp.product_version v USING (product_id)

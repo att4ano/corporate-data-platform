@@ -1,4 +1,3 @@
-"""Load decoded events and finish batches independently of Kafka polling."""
 from collections import defaultdict
 from uuid import UUID
 
@@ -13,7 +12,6 @@ class BatchLoader:
         self.db = db
 
     def load(self, events):
-        """Return only after every event has a durable delivery receipt."""
         groups = defaultdict(dict)
         for event in events:
             group = UUID(event["batch_id"]), event["source_table"]
@@ -30,7 +28,6 @@ class BatchLoader:
             fault("receipts")
 
     def reconcile(self):
-        """Also run on idle polls for empty batches and interrupted rebuilds."""
         batch = active(self.db)
         if not batch:
             return True

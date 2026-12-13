@@ -1,4 +1,3 @@
-"""End-to-end acceptance run for a fresh, disposable Compose project only."""
 import os
 import subprocess
 import sys
@@ -60,7 +59,6 @@ def end_offsets():
 
 
 def replay_correction():
-    """Redeliver the actual Kafka bytes: corrected version first, stale version last."""
     topic = TOPICS["movements"]
     reader = Consumer({"bootstrap.servers": BROKERS, "group.id": "verification", "enable.auto.commit": False})
     versions = {}
@@ -92,7 +90,6 @@ def replay_correction():
 
 
 def check_document_changes(db):
-    # Two positions on one old document. Change only prices / document metadata.
     db.execute("""
         BEGIN;
         UPDATE oltp.change_clock SET last_id=8;
@@ -210,7 +207,6 @@ def verify(db):
     print("correction movement=2 qty=5→4 closing", before.split(), "→", after.split())
     unique_keys(3)
 
-    # OLTP enforces the warehouse check. Inject the defect into the raw copy.
     db.execute("""
         BEGIN;
         UPDATE oltp.change_clock SET last_id=4;
@@ -260,7 +256,6 @@ def verify(db):
     """, (last(db)["batch_id"],)).fetchone()["error_code"] == 'INSUFFICIENT_STOCK'
     assert query("SELECT qty FROM dwh.fact_movement WHERE movement_id=4") == "1"
 
-    # Mix a correction and a supplier update with a duplicate and a broken header.
     db.execute("""
         BEGIN;
         UPDATE oltp.change_clock SET last_id=7;

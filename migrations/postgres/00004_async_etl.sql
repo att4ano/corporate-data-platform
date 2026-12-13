@@ -1,5 +1,4 @@
 -- +goose Up
--- Keep the existing batch key and its foreign keys. stage is the last durable step.
 ALTER TABLE etl.batch
     ADD COLUMN upper_bound timestamptz,
     ADD COLUMN lower_bounds jsonb,
@@ -55,7 +54,6 @@ CREATE INDEX ON stg.events (batch_id, status, stg_id);
 CREATE INDEX ON stg.events (batch_id, source_id, version);
 CREATE UNIQUE INDEX ON stg.events (source_table, batch_id, event_id) WHERE status IN ('READY','PUBLISHED');
 
--- One independent copy per reason. No FK to short-lived staging rows.
 CREATE SCHEMA quarantine;
 ALTER TABLE etl.quarantine SET SCHEMA quarantine;
 ALTER TABLE quarantine.quarantine RENAME TO rejected_rows;
@@ -83,8 +81,6 @@ CREATE TABLE etl.delivery_receipts (
 );
 CREATE INDEX ON etl.delivery_receipts (source_table, source_id, version DESC);
 
--- The four streams are projections of the actual OLTP tables. Keep original
--- column names, including the header and the product/category behind each row.
 CREATE VIEW etl.source_products AS
 SELECT v.product_version_id AS source_id,
        greatest(v.modified_at, p.modified_at, c.modified_at) AS source_modified_at,
@@ -107,8 +103,6 @@ SELECT l.line_id AS source_id, greatest(l.modified_at, d.modified_at) AS source_
        to_jsonb(l) || jsonb_build_object('document', to_jsonb(d)) AS payload
 FROM oltp.stock_line l JOIN oltp.stock_document d USING (document_id);
 
--- Minimal signed-ledger inputs for availability checks on old corrections.
--- One accepted version per line, retained independently of the raw JSON.
 CREATE TABLE etl.movement_state (
     movement_id bigint PRIMARY KEY,
     occurred_at timestamptz NOT NULL,

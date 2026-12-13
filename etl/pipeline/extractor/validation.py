@@ -1,4 +1,3 @@
-"""Validate the original JSON before the publisher converts it to DWH values."""
 from collections import defaultdict
 from datetime import date, datetime
 from decimal import Decimal
@@ -35,8 +34,6 @@ class Catalog:
         self.suppliers = set()
         self.warehouses = set()
         self.products = defaultdict(dict)
-        # Receipts outlive staging. A closed SCD version replaces its previous
-        # open interval, not the other versions of the same product.
         for row in db.execute("""
             SELECT DISTINCT ON (source_table, source_id) source_table, source_id, reference_data
             FROM etl.delivery_receipts WHERE source_table <> 'movements'

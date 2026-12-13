@@ -1,4 +1,3 @@
-"""Start one independent ETL worker."""
 import argparse
 import sys
 
@@ -18,8 +17,6 @@ def main():
         lock = db.execute("SELECT pg_try_advisory_lock(714025, hashtext(%s)) AS ok", (args.worker,)).fetchone()
         if not lock["ok"]:
             sys.exit(f"{args.worker} уже запущен")
-        # A restarted worker joins the same batch. A live worker picks up
-        # subsequent attempts opened by Extractor, never one per poll.
         batch = active(db)
         if batch and batch["status"] in attempts.STAGES[args.worker]:
             attempts.begin(db, batch["batch_id"])

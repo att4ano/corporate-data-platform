@@ -1,4 +1,3 @@
-"""Generate ordered warehouse documents against an in-memory stock ledger."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,7 +25,6 @@ class Document:
 
 
 class _Inventory:
-    """Keep positive-stock products available for sampling in each warehouse."""
 
     def __init__(self, balances, warehouses, product_order):
         self.balances = balances
@@ -36,7 +34,6 @@ class _Inventory:
             if qty > 0 and wh in self.available and product in product_order:
                 self.available[wh].append(product)
         for wh, items in self.available.items():
-            # A database reload can return the same balances in a different order.
             items.sort(key=product_order.__getitem__)
             self.position.update(((wh, product), i) for i, product in enumerate(items))
 
@@ -69,11 +66,6 @@ def generate_chunk(*, seed: int, batch: int, offset: int, count: int, total: int
                    start: datetime, end: datetime, products: list[int],
                    warehouses: list[int], suppliers: list[int],
                    balances: dict[tuple[int, int], int]) -> list[Document]:
-    """Emit exactly count movement lines, updating balances after every line.
-
-    Offset and total are measured in lines. Supply the catalog IDs in business-key
-    order and the stock at the start of this chunk to reproduce it on a retry.
-    """
     if offset < 0 or count < 0 or offset + count > total:
         raise ValueError("chunk must fit within the requested movement count")
     if count == 0:

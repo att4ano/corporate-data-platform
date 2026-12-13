@@ -1,4 +1,3 @@
-"""Execute the parameterised report SQL. Keep both database clients outside the ETL workers."""
 import json
 import platform
 from decimal import Decimal
@@ -49,7 +48,6 @@ def check_rows(pg, ch):
     if len(pg) != len(ch):
         raise ValueError(f"Разное число строк {len(pg)} / {len(ch)}")
     for left, right in zip(pg, ch):
-        # ClickHouse quotes 64-bit IDs. Compare quantities and kopecks as exact numbers.
         normalized = {k: Decimal(right[k]) if isinstance(v, (int, Decimal)) else right[k]
                       for k, v in left.items()}
         if left != normalized:

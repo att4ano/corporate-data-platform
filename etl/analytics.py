@@ -1,4 +1,3 @@
-"""CLI for running report queries and checking results against PostgreSQL."""
 import argparse
 from datetime import date
 

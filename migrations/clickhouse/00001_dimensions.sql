@@ -74,7 +74,6 @@ FROM values('kind String, name String',
 )
 WHERE kind NOT IN (SELECT kind FROM dwh.dim_movement_type);
 
--- Date хранит номер дня от 0 до 65535. Для 1970-01-01 ISO-неделя началась в 1969 году.
 INSERT INTO dwh.dim_date (day, year, quarter, month, iso_week_start, day_of_week)
 SELECT
     day,

@@ -1,8 +1,6 @@
-"""Populate warehouse reference data and roll product versions forward."""
 from random import Random
 
 
-# Category, product family. Different models of a family share one category.
 FAMILIES = (
     ("Крепёж", "Болт"),
     ("Ручной инструмент", "Ключ гаечный"),
@@ -42,7 +40,6 @@ def prepare_catalog(cur, batch, seed, starts_at, revision):
             ORDER BY p.sku
         """, ("GEN-%", starts_at))
         current = cur.fetchall()
-        # Switches and lights can be classified under either related category.
         electrical, lighting = category_ids["CAT-04"], category_ids["CAT-06"]
         alternate = {electrical: lighting, lighting: electrical}
         candidates = [row for row in current if row[1] in alternate]

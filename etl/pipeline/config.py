@@ -1,4 +1,3 @@
-"""Source names, Kafka endpoints and fault injection for the acceptance run."""
 import os
 from zoneinfo import ZoneInfo
 

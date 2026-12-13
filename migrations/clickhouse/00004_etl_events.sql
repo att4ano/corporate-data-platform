@@ -8,8 +8,6 @@ ALTER TABLE dwh.dim_warehouse ADD COLUMN IF NOT EXISTS event_id String,
     ADD COLUMN IF NOT EXISTS batch_id UUID;
 ALTER TABLE dwh.fact_movement ADD COLUMN IF NOT EXISTS event_id String;
 
--- Kafka retries append versions here. The public tables are only exchanged
--- after all topics have been acknowledged for the batch.
 CREATE TABLE IF NOT EXISTS dwh.dim_product_versions AS dwh.dim_product
 ENGINE = MergeTree ORDER BY (batch_id, product_sk, source_change_id);
 CREATE TABLE IF NOT EXISTS dwh.dim_supplier_versions AS dwh.dim_supplier

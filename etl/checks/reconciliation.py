@@ -1,4 +1,3 @@
-"""Independent PostgreSQL ledger and ClickHouse key checks."""
 from decimal import Decimal
 
 from pipeline.clickhouse.client import query
@@ -21,7 +20,6 @@ def unique_keys(n):
 
 
 def compare(db):
-    # Independent, signed PostgreSQL ledger for every warehouse, SKU and day.
     expected = db.execute("""
         WITH daily AS (
             SELECT (occurred_at AT TIME ZONE 'Europe/Moscow')::date AS day, wh, product_id,

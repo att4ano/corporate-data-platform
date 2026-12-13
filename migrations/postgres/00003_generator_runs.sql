@@ -1,7 +1,6 @@
 -- +goose Up
 CREATE SCHEMA generator;
 
--- Batch 0 is the initial history. Each following batch extends its time range.
 CREATE TABLE generator.run (
     batch_no integer PRIMARY KEY CHECK (batch_no >= 0),
     seed bigint NOT NULL,

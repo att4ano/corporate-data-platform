@@ -1,4 +1,3 @@
-"""Durable delivery receipts and atomic completion of a PostgreSQL batch."""
 from .. import attempts
 
 
@@ -11,7 +10,6 @@ def delivered_ids(db, batch_id, ids):
 
 def record_delivery(db, batch_id, source, ids):
     with db.transaction():
-        # The consumer can overtake the publisher's PostgreSQL commit.
         changed = db.execute("""
             INSERT INTO etl.delivery_receipts
                 (batch_id, event_id, source_table, source_id, version, reference_data)

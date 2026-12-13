@@ -1,4 +1,3 @@
-"""Replay signed movements in business time, replacing old versions by key."""
 from collections import Counter
 
 from psycopg.rows import tuple_row
@@ -11,8 +10,6 @@ def check_stock(db, batch_id):
         stock = Counter()
         invalid = set()
         corrections = {}
-        # Replacing an old receipt can invalidate an already accepted expense.
-        # Keep the accepted history and quarantine the conflicting correction.
         for r in db.execute("""
             SELECT c.stg_id, p.product_id AS old_product, c.product_id
             FROM etl.staged_movements c JOIN etl.movement_state p USING (movement_id)
@@ -37,7 +34,7 @@ def check_stock(db, batch_id):
                     if stg_id is not None:
                         invalid.add(stg_id)
                         if stg_id in corrections.get(product, ()):
-                            break  # Restore its previous version before continuing.
+                            break
                     elif product in corrections:
                         invalid.update(corrections[product])
                         break

@@ -1,4 +1,3 @@
-"""Convert a validated staging row into the versioned Kafka envelope."""
 from datetime import datetime, timezone
 
 from ..config import MOSCOW

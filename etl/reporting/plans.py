@@ -1,4 +1,3 @@
-"""Re-run the old and current selection on the same completed incremental cuts."""
 from pipeline.extractor.worker import CHANGED_MOVEMENTS
 from .queries import snapshot
 

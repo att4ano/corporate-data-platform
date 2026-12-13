@@ -1,4 +1,3 @@
-"""Run the acceptance scenario on a disposable Compose stack."""
 from checks.acceptance import verify
 from pipeline.postgres import connect
 

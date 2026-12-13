@@ -1,5 +1,4 @@
 .DEFAULT_GOAL := help
-# Each stage consumes the previous stage's output, even with make -j.
 .NOTPARALLEL:
 .PHONY: help run up down ps logs migrate generate increment etl extractor publisher consumer \
         publisher-live consumer-live status cleanup verify
@@ -12,59 +11,59 @@ GEN_ARGS := $(if $(DAYS),--days "$(DAYS)") $(if $(MOVEMENTS),--movements "$(MOVE
 ETL := uv run --project etl python etl/run.py
 ETL_ARGS := $(if $(SIZE),--size "$(SIZE)")
 
-help: ## Показать команды и примеры
-	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  make %-16s %s\n", $$1, $$2}' Makefile
+help:
+	@awk -F: '/^[a-z-]+:/ {print "  make " $$1}' Makefile
 	@printf '\n  make run DAYS=30 MOVEMENTS=5000\n  make run BATCH=1 SEED=43\n  make etl SIZE=1000\n'
 
-run: up $(if $(BATCH),increment,generate) etl ## Запустить сервисы, генерацию и ETL. Для инкремента укажите BATCH
+run: up $(if $(BATCH),increment,generate) etl
 
-up: ## Запустить PostgreSQL, ClickHouse и Kafka, дождаться создания топиков
+up:
 	$(UP)
 
-down: ## Остановить сервисы с сохранением данных
+down:
 	$(COMPOSE) down
 
-ps: ## Показать состояние контейнеров
+ps:
 	$(COMPOSE) ps -a
 
-logs: ## Следить за логами всех сервисов или одного, например SERVICE=kafka
+logs:
 	$(COMPOSE) logs --tail=100 -f $(SERVICE)
 
-migrate: ## Перезапустить базы и дождаться применения миграций
+migrate:
 	$(COMPOSE) restart postgres clickhouse
 	$(COMPOSE) up -d --wait postgres clickhouse
 
-generate: ## Создать первичную историю. Параметры START_DATE, DAYS, MOVEMENTS, SEED
+generate:
 	$(GENERATOR) initial $(if $(START_DATE),--start-date "$(START_DATE)") $(if $(SEED),--seed "$(SEED)") $(GEN_ARGS)
 
-increment: ## Добавить порцию в PostgreSQL. Укажите BATCH=1, затем BATCH=2 и т. д.
+increment:
 	@test -n "$(BATCH)" || { echo 'Укажите номер порции, например make increment BATCH=1' >&2; exit 2; }
 	$(GENERATOR) increment --batch "$(BATCH)" --seed "$(or $(SEED),43)" $(GEN_ARGS)
 
-etl: extractor publisher consumer ## Провести одну партию через все этапы ETL
+etl: extractor publisher consumer
 
-extractor: ## Извлечь и проверить данные
+extractor:
 	$(ETL) extractor $(ETL_ARGS)
 
-publisher: ## Опубликовать одну партию в Kafka
+publisher:
 	$(ETL) publisher --once $(ETL_ARGS)
 
-consumer: ## Загрузить одну партию в ClickHouse и обновить витрины
+consumer:
 	$(ETL) consumer --once $(ETL_ARGS)
 
-publisher-live: ## Запустить Publisher непрерывно
+publisher-live:
 	$(ETL) publisher $(ETL_ARGS)
 
-consumer-live: ## Запустить Consumer непрерывно
+consumer-live:
 	$(ETL) consumer $(ETL_ARGS)
 
-status: ## Показать последние 10 партий ETL
+status:
 	$(PSQL) -c 'SELECT batch_id, status, rows_read, rows_rejected, rows_published, rows_loaded, failed_stage, error_message FROM etl.batch_log ORDER BY started_at DESC LIMIT 10'
 
-cleanup: ## Удалить из staging завершённые партии старше 30 дней
+cleanup:
 	$(PSQL) < etl/maintenance/cleanup.sql
 
-verify: ## Проверить ETL на отдельном временном стенде
+verify:
 	@set -eu; \
 	unset PGHOST PGDATABASE PGUSER PGPASSWORD POSTGRES_PASSWORD CLICKHOUSE_HOST CLICKHOUSE_USER KAFKA_BOOTSTRAP_SERVERS KAFKA_GROUP; \
 	export COMPOSE_PROJECT_NAME="warehouse-verify-$$(date +%s)-$$$$" COMPOSE_FILE=docker-compose.yaml; \
@@ -76,21 +75,21 @@ verify: ## Проверить ETL на отдельном временном с�
 REPORT := uv run --project etl python etl/analytics.py
 PERIOD := $(if $(START),--start "$(START)") $(if $(END),--end "$(END)")
 
-analytics: ## Выполнить 10 запросов ClickHouse или один QUERY=1..10
+analytics:
 	@$(REPORT) analytics $(PERIOD) $(if $(QUERY),--query "$(QUERY)") $(if $(LIMIT),--limit "$(LIMIT)") \
 	    $(if $(AS_OF),--as-of "$(AS_OF)") $(if $(WAREHOUSE),--warehouse "$(WAREHOUSE)") $(if $(PRODUCT),--product "$(PRODUCT)")
 
-benchmark: ## Сверить и измерить запросы 1, 5 и 7 после ETL
+benchmark:
 	@$(REPORT) benchmark $(PERIOD)
 
-plans: ## Сравнить планы отбора ключей двух последних типов инкремента
+plans:
 	@$(REPORT) plans
 
-audit: ## Сверить источник, DWH, обороты и остатки
+audit:
 	@$(REPORT) audit
 
-trace: ## Проследить движение MOVEMENT=1 от staging до витрины
+trace:
 	@$(REPORT) trace $(if $(MOVEMENT),--movement "$(MOVEMENT)")
 
-attempts: ## Показать последние попытки, включая ошибки до восстановления
+attempts:
 	$(PSQL) -c 'SELECT * FROM etl.run_log ORDER BY run_id DESC LIMIT 15'

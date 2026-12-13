@@ -1,4 +1,3 @@
-"""Validate Kafka envelopes and commit offsets only after successful delivery."""
 import os
 
 import orjson
